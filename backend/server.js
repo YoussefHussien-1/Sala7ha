@@ -7,6 +7,9 @@ const connectDB = require("./config/db");
 const healthRoutes = require("./routes/health");
 const authRoutes = require("./routes/authRoutes");
 const technicianRoutes = require("./routes/technicianRoutes");
+const serviceRequestRoutes = require("./routes/serviceRequestRoutes");
+const technicianDetailsRoutes = require("./routes/technicianDetailsRoutes");
+
 
 const app = express();
 
@@ -19,6 +22,8 @@ app.use("/api", healthRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/technician", technicianRoutes);
+app.use("/api/requests", serviceRequestRoutes);
+app.use("/api/technicians", technicianDetailsRoutes);
 
 // Server Configuration
 const PORT = process.env.PORT || 5000;

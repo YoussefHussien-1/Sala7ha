@@ -1,3 +1,4 @@
+
 import { Routes, Route } from "react-router-dom";
 
 import Navbar from "./components/Navbar";
@@ -5,6 +6,7 @@ import Navbar from "./components/Navbar";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import TechnicianProfilePage from "./pages/TechnicianProfilePage";
+import TechnicianDetailsPage from "./pages/TechnicianDetailsPage";
 
 // Home Page
 function HomePage() {
@@ -61,6 +63,12 @@ export default function App() {
                 description="Find the right professional for your needs."
               />
             }
+          />
+
+          {/* Technician Details & Booking - Engineer 4 */}
+          <Route
+            path="/technicians/:id"
+            element={<TechnicianDetailsPage />}
           />
 
           <Route
