@@ -2,26 +2,12 @@ import { Routes, Route } from "react-router-dom";
 
 import Navbar from "./components/Navbar";
 
+import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import TechnicianProfilePage from "./pages/TechnicianProfilePage";
 import TechnicianRequestsPage from "./pages/TechnicianRequestsPage";
 import MyRequestsPage from "./pages/MyRequestsPage";
-
-// Home Page
-function HomePage() {
-  return (
-    <section className="card p-8">
-      <h1 className="text-3xl font-bold text-heading">
-        Welcome to Home Services
-      </h1>
-
-      <p className="mt-3 text-secondary">
-        Find trusted professionals for your home services.
-      </p>
-    </section>
-  );
-}
 
 // Placeholder Pages
 function PlaceholderPage({ title, description }) {
