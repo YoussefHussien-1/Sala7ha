@@ -34,10 +34,13 @@ Sala7ha/
 │       ├── components/
 │       │   ├── Navbar.jsx
 │       │   ├── RequestStatusBadge.jsx
+│       │   ├── TechnicianCard.jsx
 │       │   └── RequestStatusTracker.jsx
+│       ├── constants/
 │       ├── context/
 │       ├── pages/
 │       │   ├── LoginPage.jsx
+│       │   ├── TechniciansPage.jsx
 │       │   ├── RegisterPage.jsx
 │       │   ├── TechnicianProfilePage.jsx
 │       │   ├── TechnicianRequestsPage.jsx
@@ -49,10 +52,13 @@ Sala7ha/
 │       └── index.css
 ├── backend/
 │   ├── config/db.js
-│   ├── constants/egyptGovernorates.js
+│   ├── constants/
+│   │   ├── egyptGovernorates.js
+│   │   └── specialties.js
 │   ├── controllers/
 │   │   ├── authController.js
 │   │   ├── technicianController.js
+│   │   ├── technicianSearchController.js
 │   │   └── serviceRequestController.js
 │   ├── middleware/authMiddleware.js
 │   ├── models/
@@ -63,6 +69,7 @@ Sala7ha/
 │   │   ├── authRoutes.js
 │   │   ├── health.js
 │   │   ├── technicianRoutes.js
+│   │   ├── technicianSearchRoutes.js
 │   │   └── serviceRequestRoutes.js
 │   ├── server.js
 │   └── package.json
@@ -253,6 +260,22 @@ The current project includes:
 - Authentication and technician profile/availability endpoints.
 - Customer request history and technician incoming-request dashboards.
 - Technician accept/reject actions for pending requests.
+- Technician search filtered by service and governorate (available technicians only).
+
+### Technician Search API
+
+Public endpoint (no token needed). Busy technicians are never returned, and the response contains no email or phone number.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/api/technicians` | List available technicians, most experienced first. |
+
+Optional query parameters:
+
+- `specialty`: `Electrical`, `Plumbing`, `AC`, `Carpentry` or `General`. Common variants typed on the profile page (for example `Electrician`) also match; see `backend/constants/specialties.js`.
+- `area`: an Egyptian governorate, for example `Cairo`.
+
+An unknown value returns `400`.
 
 ### Service Request Dashboard API
 

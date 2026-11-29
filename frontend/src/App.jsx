@@ -4,6 +4,7 @@ import Navbar from "./components/Navbar";
 
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
+import TechniciansPage from "./pages/TechniciansPage";
 import TechnicianProfilePage from "./pages/TechnicianProfilePage";
 import TechnicianRequestsPage from "./pages/TechnicianRequestsPage";
 import MyRequestsPage from "./pages/MyRequestsPage";
@@ -55,15 +56,7 @@ export default function App() {
 
           <Route path="/" element={<HomePage />} />
 
-          <Route
-            path="/technicians"
-            element={
-              <PlaceholderPage
-                title="Find Technicians"
-                description="Find the right professional for your needs."
-              />
-            }
-          />
+          <Route path="/technicians" element={<TechniciansPage />} />
 
           <Route
             path="/technician/profile"
