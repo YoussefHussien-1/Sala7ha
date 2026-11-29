@@ -33,12 +33,14 @@ Sala7ha/
 │   └── src/
 │       ├── components/
 │       │   ├── Navbar.jsx
+│       │   ├── CategoryIcon.jsx
 │       │   ├── RequestStatusBadge.jsx
 │       │   ├── TechnicianCard.jsx
 │       │   └── RequestStatusTracker.jsx
 │       ├── constants/
 │       ├── context/
 │       ├── pages/
+│       │   ├── HomePage.jsx
 │       │   ├── LoginPage.jsx
 │       │   ├── TechniciansPage.jsx
 │       │   ├── RegisterPage.jsx
@@ -255,6 +257,7 @@ The current project includes:
 
 - React and Vite configuration with Tailwind CSS.
 - Shared Navbar, React Router, and Axios API configuration.
+- Home page with service categories.
 - Express server and MongoDB Atlas connection.
 - User, TechnicianProfile, and ServiceRequest models.
 - Authentication and technician profile/availability endpoints.
