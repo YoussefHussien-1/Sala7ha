@@ -8,6 +8,7 @@ const healthRoutes = require("./routes/health");
 const authRoutes = require("./routes/authRoutes");
 const technicianRoutes = require("./routes/technicianRoutes");
 const serviceRequestRoutes = require("./routes/serviceRequestRoutes");
+const technicianSearchRoutes = require("./routes/technicianSearchRoutes");
 
 const app = express();
 
@@ -19,6 +20,7 @@ app.use(express.json());
 app.use("/api", healthRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/technician", technicianRoutes);
+app.use("/api/technicians", technicianSearchRoutes);
 app.use("/api/requests", serviceRequestRoutes);
 
 // Server Configuration
