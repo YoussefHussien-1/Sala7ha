@@ -1,11 +1,29 @@
 
-const mongoose = require("mongoose");
 const ServiceRequest = require("../models/ServiceRequest");
 const TechnicianProfile = require("../models/TechnicianProfile");
 
 const createServiceRequest = async (req, res) => {
   try {
-    const { technicianId, description, address, scheduledAt } = req.body;
+    // Check authentication
+    if (!req.user || !req.user._id) {
+      return res.status(401).json({
+        message: "You must log in first",
+      });
+    }
+
+    // Check customer role
+    if (req.user.role !== "CUSTOMER") {
+      return res.status(403).json({
+        message: "Only customers can book services",
+      });
+    }
+
+    const {
+      technicianId,
+      description,
+      address,
+      scheduledAt,
+    } = req.body || {};
 
     // Validate required fields
     if (
@@ -23,14 +41,18 @@ const createServiceRequest = async (req, res) => {
     }
 
     // Validate technician ID
-    if (!mongoose.Types.ObjectId.isValid(technicianId)) {
+    if (
+      typeof technicianId !== "string" ||
+      !/^[a-fA-F0-9]{24}$/.test(technicianId)
+    ) {
       return res.status(400).json({
         message: "Invalid technician ID",
       });
     }
 
     // Validate date format
-    const dateFormat = /^\d{4}-\d{2}-\d{2} ([01]\d|2[0-3]):[0-5]\d$/;
+    const dateFormat =
+      /^\d{4}-\d{2}-\d{2} ([01]\d|2[0-3]):[0-5]\d$/;
 
     if (!dateFormat.test(scheduledAt)) {
       return res.status(400).json({
@@ -38,8 +60,38 @@ const createServiceRequest = async (req, res) => {
       });
     }
 
+    // Validate actual date
+    const bookingDate = new Date(
+      scheduledAt.replace(" ", "T")
+    );
+
+    const [year, month, day] = scheduledAt
+      .split(" ")[0]
+      .split("-")
+      .map(Number);
+
+    if (
+      Number.isNaN(bookingDate.getTime()) ||
+      bookingDate.getFullYear() !== year ||
+      bookingDate.getMonth() + 1 !== month ||
+      bookingDate.getDate() !== day
+    ) {
+      return res.status(400).json({
+        message: "Invalid booking date",
+      });
+    }
+
+    // Prevent booking in the past
+    if (bookingDate <= new Date()) {
+      return res.status(400).json({
+        message: "Booking date must be in the future",
+      });
+    }
+
     // Check if technician exists
-    const technician = await TechnicianProfile.findById(technicianId);
+    const technician = await TechnicianProfile.findById(
+      technicianId
+    );
 
     if (!technician) {
       return res.status(404).json({
@@ -54,23 +106,24 @@ const createServiceRequest = async (req, res) => {
       });
     }
 
-    // Create booking request
+    // Create service request
     const request = await ServiceRequest.create({
       customerId: req.user._id,
-      technicianId,
+      technicianId: technician._id,
       description: description.trim(),
       address: address.trim(),
       scheduledAt,
       status: "PENDING",
     });
 
+    // Return successful response
     return res.status(201).json({
       message: "Service request created successfully",
       request,
     });
 
   } catch (error) {
-    console.error(error);
+    console.error("Create service request error:", error);
 
     return res.status(500).json({
       message: "Internal server error",

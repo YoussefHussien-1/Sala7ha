@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
@@ -7,6 +6,12 @@ import {
   getTechnicianDetails,
   createServiceRequest,
 } from "../services/serviceRequestService";
+
+const getCurrentDateTime = () => {
+  const now = new Date();
+  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+  return now.toISOString().slice(0, 16);
+};
 
 const initialForm = {
   description: "",
@@ -113,6 +118,13 @@ export default function TechnicianDetailsPage() {
       return;
     }
 
+    const bookingDate = new Date(formData.scheduledAt);
+
+    if (Number.isNaN(bookingDate.getTime()) || bookingDate <= new Date()) {
+      setError("Please choose a valid future booking date.");
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -129,6 +141,12 @@ export default function TechnicianDetailsPage() {
 
       setFormData(initialForm);
     } catch (err) {
+      if (err.response?.status === 409) {
+        setTechnician((previous) =>
+          previous ? { ...previous, isAvailable: false } : previous
+        );
+      }
+
       setError(
         err.response?.data?.message ||
           "Failed to book the service."
@@ -358,6 +376,7 @@ export default function TechnicianDetailsPage() {
                     rows="4"
                     value={formData.description}
                     onChange={handleChange}
+                    disabled={submitting || !technician.isAvailable}
                     className="input resize-none"
                     placeholder="Describe the problem you are facing..."
                     required
@@ -379,6 +398,7 @@ export default function TechnicianDetailsPage() {
                     type="text"
                     value={formData.address}
                     onChange={handleChange}
+                    disabled={submitting || !technician.isAvailable}
                     className="input"
                     placeholder="Enter your detailed address"
                     required
@@ -398,8 +418,11 @@ export default function TechnicianDetailsPage() {
                     id="scheduledAt"
                     name="scheduledAt"
                     type="datetime-local"
+                    min={getCurrentDateTime()}
+                    step={60}
                     value={formData.scheduledAt}
                     onChange={handleChange}
+                    disabled={submitting || !technician.isAvailable}
                     className="input"
                     required
                   />
