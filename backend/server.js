@@ -8,8 +8,8 @@ const healthRoutes = require("./routes/health");
 const authRoutes = require("./routes/authRoutes");
 const technicianRoutes = require("./routes/technicianRoutes");
 const serviceRequestRoutes = require("./routes/serviceRequestRoutes");
+const technicianSearchRoutes = require("./routes/technicianSearchRoutes");
 const technicianDetailsRoutes = require("./routes/technicianDetailsRoutes");
-
 
 const app = express();
 
@@ -20,13 +20,13 @@ app.use(express.json());
 // API Routes
 app.use("/api", healthRoutes);
 app.use("/api/auth", authRoutes);
-app.use("/api/auth", authRoutes);
 app.use("/api/technician", technicianRoutes);
-app.use("/api/requests", serviceRequestRoutes);
+app.use("/api/technicians", technicianSearchRoutes);
 app.use("/api/technicians", technicianDetailsRoutes);
+app.use("/api/requests", serviceRequestRoutes);
 
 // Server Configuration
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 5001;
 
 const startServer = async () => {
   try {

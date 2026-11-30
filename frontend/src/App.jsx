@@ -1,27 +1,15 @@
-
 import { Routes, Route } from "react-router-dom";
 
 import Navbar from "./components/Navbar";
 
+import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
+import TechniciansPage from "./pages/TechniciansPage";
 import TechnicianProfilePage from "./pages/TechnicianProfilePage";
+import TechnicianRequestsPage from "./pages/TechnicianRequestsPage";
+import MyRequestsPage from "./pages/MyRequestsPage";
 import TechnicianDetailsPage from "./pages/TechnicianDetailsPage";
-
-// Home Page
-function HomePage() {
-  return (
-    <section className="card p-8">
-      <h1 className="text-3xl font-bold text-heading">
-        Welcome to Home Services
-      </h1>
-
-      <p className="mt-3 text-secondary">
-        Find trusted professionals for your home services.
-      </p>
-    </section>
-  );
-}
 
 // Placeholder Pages
 function PlaceholderPage({ title, description }) {
@@ -55,35 +43,19 @@ export default function App() {
 
           <Route path="/" element={<HomePage />} />
 
-          <Route
-            path="/technicians"
-            element={
-              <PlaceholderPage
-                title="Find Technicians"
-                description="Find the right professional for your needs."
-              />
-            }
-          />
-
-          {/* Technician Details & Booking - Engineer 4 */}
-          <Route
-            path="/technicians/:id"
-            element={<TechnicianDetailsPage />}
-          />
+          <Route path="/technicians" element={<TechniciansPage />} />
+          <Route path="/technicians/:id" element={<TechnicianDetailsPage />} />
 
           <Route
             path="/technician/profile"
             element={<TechnicianProfilePage />}
           />
 
+          <Route path="/requests" element={<MyRequestsPage />} />
+
           <Route
-            path="/requests"
-            element={
-              <PlaceholderPage
-                title="My Requests"
-                description="Track your service requests."
-              />
-            }
+            path="/technician/requests"
+            element={<TechnicianRequestsPage />}
           />
 
           {/* Authentication Pages */}

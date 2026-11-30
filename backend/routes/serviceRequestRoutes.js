@@ -1,7 +1,10 @@
-
 const express = require("express");
+const router = express.Router();
 
 const {
+  getCustomerRequests,
+  getTechnicianRequests,
+  updateRequestStatus,
   createServiceRequest,
 } = require("../controllers/serviceRequestController");
 
@@ -10,11 +13,29 @@ const {
   authorizeRoles,
 } = require("../middleware/authMiddleware");
 
-const router = express.Router();
+// All service-request dashboard endpoints require authentication.
+router.use(protect);
+
+router.get(
+  "/customer",
+  authorizeRoles("CUSTOMER"),
+  getCustomerRequests
+);
+
+router.get(
+  "/technician",
+  authorizeRoles("TECHNICIAN"),
+  getTechnicianRequests
+);
+
+router.patch(
+  "/:id/status",
+  authorizeRoles("TECHNICIAN"),
+  updateRequestStatus
+);
 
 router.post(
   "/",
-  protect,
   authorizeRoles("CUSTOMER"),
   createServiceRequest
 );
