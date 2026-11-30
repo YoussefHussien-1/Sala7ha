@@ -5,6 +5,7 @@ const {
   getCustomerRequests,
   getTechnicianRequests,
   updateRequestStatus,
+  createServiceRequest,
 } = require("../controllers/serviceRequestController");
 
 const {
@@ -31,6 +32,12 @@ router.patch(
   "/:id/status",
   authorizeRoles("TECHNICIAN"),
   updateRequestStatus
+);
+
+router.post(
+  "/",
+  authorizeRoles("CUSTOMER"),
+  createServiceRequest
 );
 
 module.exports = router;

@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { EGYPT_GOVERNORATES } from "../constants/egyptGovernorates";
 
 const formatExperience = (years) => {
@@ -58,6 +59,14 @@ export default function TechnicianCard({ technician }) {
           {technician.bio}
         </p>
       )}
+      
+            <Link
+        to={`/technicians/${technician.id}`}
+        className="btn-primary mt-5 text-center"
+      >
+        View Details & Book
+      </Link>
+
     </article>
   );
 }

@@ -1,0 +1,466 @@
+import { useEffect, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/useAuth";
+
+import {
+  getTechnicianDetails,
+  createServiceRequest,
+} from "../services/serviceRequestService";
+
+const getCurrentDateTime = () => {
+  const now = new Date();
+  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+  return now.toISOString().slice(0, 16);
+};
+
+const initialForm = {
+  description: "",
+  address: "",
+  scheduledAt: "",
+};
+
+export default function TechnicianDetailsPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { user, loading: authLoading } = useAuth();
+
+  const [technician, setTechnician] = useState(null);
+  const [formData, setFormData] = useState(initialForm);
+
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  const isCustomer = user?.role === "CUSTOMER";
+
+  // Fetch technician details
+  useEffect(() => {
+    if (authLoading) return;
+
+    if (!user) {
+      navigate("/login");
+      return;
+    }
+
+    let active = true;
+
+    const fetchTechnician = async () => {
+      setLoading(true);
+      setError("");
+      setSuccess("");
+      setTechnician(null);
+      setFormData(initialForm);
+
+      try {
+        const data = await getTechnicianDetails(id);
+
+        if (active) {
+          setTechnician(data);
+        }
+      } catch (err) {
+        if (active) {
+          setError(
+            err.response?.data?.message ||
+              "Failed to load technician details."
+          );
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchTechnician();
+
+    return () => {
+      active = false;
+    };
+  }, [id, user, authLoading, navigate]);
+
+  // Handle form changes
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+
+    setFormData((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
+  };
+
+  // Create booking request
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    if (submitting) return;
+
+    setError("");
+    setSuccess("");
+
+    if (!isCustomer) {
+      setError("Only customers can book services.");
+      return;
+    }
+
+    if (!technician?.isAvailable) {
+      setError("This technician is not available.");
+      return;
+    }
+
+    if (
+      !formData.description.trim() ||
+      !formData.address.trim() ||
+      !formData.scheduledAt
+    ) {
+      setError("Please fill in all required fields.");
+      return;
+    }
+
+    const bookingDate = new Date(formData.scheduledAt);
+
+    if (Number.isNaN(bookingDate.getTime()) || bookingDate <= new Date()) {
+      setError("Please choose a valid future booking date.");
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      await createServiceRequest({
+        technicianId: technician._id,
+        description: formData.description.trim(),
+        address: formData.address.trim(),
+        scheduledAt: formData.scheduledAt.replace("T", " "),
+      });
+
+      setSuccess(
+        "Your service request has been submitted successfully. Status: PENDING."
+      );
+
+      setFormData(initialForm);
+    } catch (err) {
+      if (err.response?.status === 409) {
+        setTechnician((previous) =>
+          previous ? { ...previous, isAvailable: false } : previous
+        );
+      }
+
+      setError(
+        err.response?.data?.message ||
+          "Failed to book the service."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Loading state
+  if (authLoading || loading) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <p className="text-slate-500">
+          Loading technician details...
+        </p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return null;
+  }
+
+  // Technician not found
+  if (!technician) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-10">
+        <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-red-700">
+          {error || "Technician not found."}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => navigate("/")}
+          className="btn-primary mt-5"
+        >
+          Back to Home
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC]">
+      <div className="mx-auto max-w-6xl px-4 py-10">
+
+        {/* Back Button */}
+        <button
+          type="button"
+          onClick={() => navigate("/")}
+          className="mb-6 text-sm font-semibold text-primary hover:underline"
+        >
+          &larr; Back to Home
+        </button>
+
+        {/* Page Header */}
+        <div className="mb-8">
+          <p className="mb-2 text-sm font-semibold text-primary">
+            SERVICE BOOKING
+          </p>
+
+          <h1 className="text-3xl font-bold text-[#0F172A]">
+            Technician Details
+          </h1>
+
+          <p className="mt-2 text-slate-500">
+            View technician information and book your service.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+
+          {/* Technician Information */}
+          <section className="card p-6">
+
+            {/* Profile Header */}
+            <div className="mb-6 flex items-center gap-4">
+
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-blue-50 text-2xl font-bold text-[#2563EB]">
+                {technician.userId?.name?.charAt(0) || "T"}
+              </div>
+
+              <div>
+                <h2 className="text-xl font-bold text-[#0F172A]">
+                  {technician.userId?.name}
+                </h2>
+
+                <p className="mt-1 text-sm text-slate-500">
+                  {technician.specialty}
+                </p>
+              </div>
+
+            </div>
+
+            {/* Availability Status */}
+            <div className="mb-6">
+              <span
+                className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ${
+                  technician.isAvailable
+                    ? "bg-green-50 text-green-700"
+                    : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    technician.isAvailable
+                      ? "bg-green-500"
+                      : "bg-slate-400"
+                  }`}
+                />
+
+                {technician.isAvailable ? "Available" : "Busy"}
+              </span>
+            </div>
+
+            {/* Technician Details */}
+            <div className="space-y-5 border-t border-[#E2E8F0] pt-6">
+
+              <div>
+                <p className="text-sm text-slate-500">
+                  Specialty
+                </p>
+
+                <p className="mt-1 font-semibold text-[#0F172A]">
+                  {technician.specialty}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-sm text-slate-500">
+                  Years of Experience
+                </p>
+
+                <p className="mt-1 font-semibold text-[#0F172A]">
+                  {technician.experienceYears} years
+                </p>
+              </div>
+
+              <div>
+                <p className="text-sm text-slate-500">
+                  Phone Number
+                </p>
+
+                <p className="mt-1 font-semibold text-[#0F172A]">
+                  {technician.userId?.phone || "Not provided"}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-sm text-slate-500">
+                  Area
+                </p>
+
+                <p className="mt-1 font-semibold text-[#0F172A]">
+                  {technician.userId?.area || "Not provided"}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-sm text-slate-500">
+                  About Technician
+                </p>
+
+                <p className="mt-2 leading-relaxed text-[#475569]">
+                  {technician.bio || "No biography available."}
+                </p>
+              </div>
+
+            </div>
+          </section>
+
+          {/* Booking Section - Customers Only */}
+          {isCustomer ? (
+            <section className="card p-6">
+
+              <div className="mb-6">
+                <h2 className="text-xl font-bold text-[#0F172A]">
+                  Book a Service
+                </h2>
+
+                <p className="mt-1 text-sm text-slate-500">
+                  Fill in the details below to send a service request.
+                </p>
+              </div>
+
+              {/* Unavailable Technician */}
+              {!technician.isAvailable && (
+                <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-700">
+                  This technician is currently busy.
+                  Please try again later.
+                </div>
+              )}
+
+              {/* Error Message */}
+              {error && (
+                <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                  {error}
+                </div>
+              )}
+
+              {/* Success Message */}
+              {success && (
+                <div role="status" className="mb-5 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700">
+                  {success}
+                </div>
+              )}
+
+              {/* Booking Form */}
+              <form
+                onSubmit={handleSubmit}
+                className="space-y-5"
+              >
+
+                {/* Description */}
+                <div>
+                  <label
+                    className="label"
+                    htmlFor="description"
+                  >
+                    Problem Description
+                  </label>
+
+                  <textarea
+                    id="description"
+                    name="description"
+                    rows="4"
+                    value={formData.description}
+                    onChange={handleChange}
+                    disabled={submitting || !technician.isAvailable}
+                    className="input resize-none"
+                    placeholder="Describe the problem you are facing..."
+                    required
+                  />
+                </div>
+
+                {/* Address */}
+                <div>
+                  <label
+                    className="label"
+                    htmlFor="address"
+                  >
+                    Service Address
+                  </label>
+
+                  <input
+                    id="address"
+                    name="address"
+                    type="text"
+                    value={formData.address}
+                    onChange={handleChange}
+                    disabled={submitting || !technician.isAvailable}
+                    className="input"
+                    placeholder="Enter your detailed address"
+                    required
+                  />
+                </div>
+
+                {/* Scheduled Date */}
+                <div>
+                  <label
+                    className="label"
+                    htmlFor="scheduledAt"
+                  >
+                    Scheduled Date & Time
+                  </label>
+
+                  <input
+                    id="scheduledAt"
+                    name="scheduledAt"
+                    type="datetime-local"
+                    min={getCurrentDateTime()}
+                    step={60}
+                    value={formData.scheduledAt}
+                    onChange={handleChange}
+                    disabled={submitting || !technician.isAvailable}
+                    className="input"
+                    required
+                  />
+                </div>
+
+                {/* Booking Information */}
+                <div className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-700">
+                  Your request will remain pending until
+                  the technician accepts or rejects it.
+                </div>
+
+                {/* Submit Button */}
+                <button
+                  type="submit"
+                  disabled={
+                    submitting || !technician.isAvailable
+                  }
+                  className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {submitting ? "Booking..." : "Book Service"}
+                </button>
+
+              </form>
+            </section>
+          ) : (
+            <section className="card p-6">
+              <h2 className="text-xl font-bold">
+                Service Booking
+              </h2>
+
+              <p className="mt-3 text-sm text-slate-500">
+                Only customer accounts can book services.
+              </p>
+            </section>
+          )}
+
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -9,6 +9,7 @@ import TechniciansPage from "./pages/TechniciansPage";
 import TechnicianProfilePage from "./pages/TechnicianProfilePage";
 import TechnicianRequestsPage from "./pages/TechnicianRequestsPage";
 import MyRequestsPage from "./pages/MyRequestsPage";
+import TechnicianDetailsPage from "./pages/TechnicianDetailsPage";
 
 // Placeholder Pages
 function PlaceholderPage({ title, description }) {
@@ -43,6 +44,7 @@ export default function App() {
           <Route path="/" element={<HomePage />} />
 
           <Route path="/technicians" element={<TechniciansPage />} />
+          <Route path="/technicians/:id" element={<TechnicianDetailsPage />} />
 
           <Route
             path="/technician/profile"
