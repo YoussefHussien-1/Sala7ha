@@ -2,6 +2,7 @@ require("dotenv").config();
 
 const express = require("express");
 const cors = require("cors");
+const helmet = require("helmet");
 
 const connectDB = require("./config/db");
 const healthRoutes = require("./routes/health");
@@ -14,6 +15,7 @@ const technicianDetailsRoutes = require("./routes/technicianDetailsRoutes");
 const app = express();
 
 // Middleware
+app.use(helmet());
 app.use(cors());
 app.use(express.json());
 
@@ -24,6 +26,22 @@ app.use("/api/technician", technicianRoutes);
 app.use("/api/technicians", technicianSearchRoutes);
 app.use("/api/technicians", technicianDetailsRoutes);
 app.use("/api/requests", serviceRequestRoutes);
+
+// Global error handler (e.g. malformed JSON body)
+app.use((err, _req, res, _next) => {
+  if (err?.type === "entity.parse.failed") {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid JSON payload.",
+    });
+  }
+
+  console.error("[SERVER ERROR]", err);
+  return res.status(err?.status || 500).json({
+    success: false,
+    message: err?.message || "Internal server error.",
+  });
+});
 
 // Server Configuration
 const PORT = process.env.PORT || 5001;

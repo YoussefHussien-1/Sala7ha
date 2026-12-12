@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+
 import { useAuth } from "../context/useAuth";
 
 export default function LoginPage() {
   const { login } = useAuth();
+
   const navigate = useNavigate();
 
   const [formData, setFormData] = useState({
@@ -30,14 +32,33 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      await login(formData);
+      await login({
+        email: formData.email.trim().toLowerCase(),
+        password: formData.password,
+      });
 
       navigate("/", { replace: true });
+
     } catch (err) {
-      setError(
-        err.response?.data?.message ||
-          "Login failed. Please try again."
-      );
+      console.error("[LOGIN ERROR]", {
+        message: err.message,
+        code: err.code,
+        status: err.response?.status,
+        response: err.response?.data,
+        url: err.config?.url,
+      });
+
+      if (!err.response) {
+        setError(
+          "Cannot connect to the server. Make sure the backend is running on port 5001."
+        );
+      } else {
+        setError(
+          err.response.data?.message ||
+          `Login failed. Status: ${err.response.status}`
+        );
+      }
+
     } finally {
       setLoading(false);
     }
@@ -49,6 +70,7 @@ export default function LoginPage() {
       <div className="card w-full max-w-md p-8">
 
         <div className="mb-8 text-center">
+
           <h1 className="text-3xl font-bold text-heading">
             Welcome Back
           </h1>
@@ -56,17 +78,25 @@ export default function LoginPage() {
           <p className="mt-2 text-secondary">
             Login to your Sala7ha account
           </p>
+
         </div>
 
         {error && (
-          <div className="mb-5 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-600">
+          <div
+            role="alert"
+            className="mb-5 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-600"
+          >
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-5"
+        >
 
           <div>
+
             <label
               htmlFor="email"
               className="mb-2 block text-sm font-medium text-heading"
@@ -85,9 +115,11 @@ export default function LoginPage() {
               required
               className="w-full rounded-lg border border-line px-4 py-3 outline-none transition focus:border-primary"
             />
+
           </div>
 
           <div>
+
             <label
               htmlFor="password"
               className="mb-2 block text-sm font-medium text-heading"
@@ -106,6 +138,7 @@ export default function LoginPage() {
               required
               className="w-full rounded-lg border border-line px-4 py-3 outline-none transition focus:border-primary"
             />
+
           </div>
 
           <button
@@ -119,6 +152,7 @@ export default function LoginPage() {
         </form>
 
         <p className="mt-6 text-center text-sm text-secondary">
+
           Don't have an account?{" "}
 
           <Link
@@ -127,6 +161,7 @@ export default function LoginPage() {
           >
             Sign up
           </Link>
+
         </p>
 
       </div>

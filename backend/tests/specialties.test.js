@@ -1,29 +1,25 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const {
-  normalizeEgyptianPhone,
-  normalizeGovernorate,
-} = require("../utils/registrationValidation");
+const { getSpecialtyPattern } = require("../constants/specialties");
 
-test("normalizes valid Egyptian mobile numbers", () => {
-  assert.equal(normalizeEgyptianPhone("01012345678"), "01012345678");
-  assert.equal(normalizeEgyptianPhone("+201012345678"), "01012345678");
-  assert.equal(normalizeEgyptianPhone("00201012345678"), "01012345678");
+test("returns a case-insensitive matcher for supported specialties", () => {
+  const pattern = getSpecialtyPattern("Electrical");
+
+  assert.ok(pattern instanceof RegExp);
+  assert.match("electrician", pattern);
+  assert.match("ELECTRICAL", pattern);
 });
 
-test("accepts Arabic-Indic digits in Egyptian phone numbers", () => {
-  assert.equal(normalizeEgyptianPhone("٠١٠١٢٣٤٥٦٧٨"), "01012345678");
+test("supports the configured Arabic specialty aliases", () => {
+  const pattern = getSpecialtyPattern("Plumbing");
+
+  assert.match("سباك", pattern);
+  assert.match("plumber", pattern);
 });
 
-test("rejects invalid Egyptian mobile numbers", () => {
-  assert.equal(normalizeEgyptianPhone("011123"), null);
-  assert.equal(normalizeEgyptianPhone("0201012345678"), null);
-  assert.equal(normalizeEgyptianPhone(null), null);
-});
-
-test("normalizes supported governorates in English and Arabic", () => {
-  assert.equal(normalizeGovernorate("Cairo"), "Cairo");
-  assert.equal(normalizeGovernorate("الجيزة"), "Giza");
-  assert.equal(normalizeGovernorate("not-a-governorate"), null);
+test("returns null for unsupported or malformed values", () => {
+  assert.equal(getSpecialtyPattern("Unknown"), null);
+  assert.equal(getSpecialtyPattern(""), null);
+  assert.equal(getSpecialtyPattern("Electrical.*"), null);
 });

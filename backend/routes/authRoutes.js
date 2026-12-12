@@ -1,4 +1,5 @@
 const express = require("express");
+
 const router = express.Router();
 
 const {
@@ -8,15 +9,29 @@ const {
 
 const { protect } = require("../middleware/authMiddleware");
 
-// Register
-router.post("/register", registerUser);
+const {
+  registerLimiter,
+  loginLimiter,
+} = require("../middleware/rateLimiters");
+
+// Registration
+router.post(
+  "/register",
+  registerLimiter,
+  registerUser
+);
 
 // Login
-router.post("/login", loginUser);
+router.post(
+  "/login",
+  loginLimiter,
+  loginUser
+);
 
 // Get Current User
 router.get("/me", protect, (req, res) => {
-  res.status(200).json({
+  return res.status(200).json({
+    success: true,
     user: req.user,
   });
 });
