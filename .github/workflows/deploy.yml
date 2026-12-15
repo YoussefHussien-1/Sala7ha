@@ -1,0 +1,101 @@
+name: Sala7ha Deployment
+
+on:
+  workflow_run:
+    workflows: ["Sala7ha CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sala7ha-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy-backend:
+    name: Deploy backend to Render
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    steps:
+      - name: Validate Render configuration
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+          RENDER_SERVICE_URL: ${{ secrets.RENDER_SERVICE_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK" ] || [ -z "$RENDER_SERVICE_URL" ]; then
+            echo "::error::Add RENDER_DEPLOY_HOOK and RENDER_SERVICE_URL repository secrets before deploying."
+            exit 1
+          fi
+
+      - name: Trigger Render deployment
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          curl --fail --show-error --silent --request POST "$RENDER_DEPLOY_HOOK"
+
+      - name: Wait for backend health check
+        env:
+          RENDER_SERVICE_URL: ${{ secrets.RENDER_SERVICE_URL }}
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent "$RENDER_SERVICE_URL/api/health"; then
+              echo "Backend health check passed."
+              exit 0
+            fi
+            echo "Backend is not ready yet (attempt $attempt/30)."
+            sleep 10
+          done
+
+          echo "::error::Backend did not become healthy within 5 minutes."
+          exit 1
+
+  deploy-frontend:
+    name: Deploy frontend to Vercel
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Validate Vercel configuration
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_PROJECT_URL: ${{ secrets.VERCEL_PROJECT_URL }}
+        run: |
+          missing=0
+          for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID VERCEL_PROJECT_URL; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing required repository secret: $name"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Deploy to Vercel
+        working-directory: frontend
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          npm install --global vercel
+          vercel deploy --prod --yes --token "$VERCEL_TOKEN"
+
+      - name: Verify live frontend
+        env:
+          VERCEL_PROJECT_URL: ${{ secrets.VERCEL_PROJECT_URL }}
+        run: |
+          curl --fail --show-error --silent --retry 12 --retry-delay 10 --retry-all-errors "$VERCEL_PROJECT_URL"
+          echo "Frontend smoke test passed."
