@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../services/api";
 import { useAuth } from "../context/useAuth";
+import TechnicianServicesManager from "../components/TechnicianServicesManager";
 
 const initialProfile = {
   name: "",
@@ -12,6 +13,7 @@ const initialProfile = {
   specialty: "",
   experienceYears: 0,
   bio: "",
+  services: [],
   isAvailable: true,
 };
 
@@ -214,6 +216,11 @@ export default function TechnicianProfilePage() {
           </div>
         </div>
       </section>
+
+      <TechnicianServicesManager
+        services={profile.services || []}
+        onChange={(services) => setProfile((current) => ({ ...current, services }))}
+      />
 
       {/* Availability */}
       <section className="card mb-6 p-6">

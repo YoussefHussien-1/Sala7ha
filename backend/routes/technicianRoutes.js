@@ -6,6 +6,9 @@ const {
   getTechnicianProfile,
   updateTechnicianProfile,
   updateAvailability,
+  addTechnicianService,
+  updateTechnicianService,
+  deleteTechnicianService,
 } = require("../controllers/technicianController");
 
 const {
@@ -21,5 +24,9 @@ router.get("/profile", getTechnicianProfile);
 router.put("/profile", updateTechnicianProfile);
 
 router.patch("/availability", updateAvailability);
+
+router.post("/services", addTechnicianService);
+router.put("/services/:serviceId", updateTechnicianService);
+router.delete("/services/:serviceId", deleteTechnicianService);
 
 module.exports = router;

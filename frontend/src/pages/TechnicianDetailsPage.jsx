@@ -26,6 +26,7 @@ export default function TechnicianDetailsPage() {
 
   const [technician, setTechnician] = useState(null);
   const [formData, setFormData] = useState(initialForm);
+  const [selectedServiceId, setSelectedServiceId] = useState("");
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -52,6 +53,7 @@ export default function TechnicianDetailsPage() {
       setSuccess("");
       setTechnician(null);
       setFormData(initialForm);
+      setSelectedServiceId("");
 
       try {
         const data = await getTechnicianDetails(id);
@@ -130,7 +132,7 @@ export default function TechnicianDetailsPage() {
     try {
       await createServiceRequest({
         technicianId: technician._id,
-        description: formData.description.trim(),
+        description: `${selectedServiceId ? `Requested service: ${technician.services.find((service) => service._id === selectedServiceId)?.name}\n\n` : ""}${formData.description.trim()}`,
         address: formData.address.trim(),
         scheduledAt: formData.scheduledAt.replace("T", " "),
       });
@@ -191,7 +193,7 @@ export default function TechnicianDetailsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC]">
+    <div>
       <div className="mx-auto max-w-6xl px-4 py-10">
 
         {/* Back Button */}
@@ -209,7 +211,7 @@ export default function TechnicianDetailsPage() {
             SERVICE BOOKING
           </p>
 
-          <h1 className="text-3xl font-bold text-[#0F172A]">
+          <h1 className="text-3xl font-bold text-heading">
             Technician Details
           </h1>
 
@@ -218,7 +220,7 @@ export default function TechnicianDetailsPage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
 
           {/* Technician Information */}
           <section className="card p-6">
@@ -226,12 +228,12 @@ export default function TechnicianDetailsPage() {
             {/* Profile Header */}
             <div className="mb-6 flex items-center gap-4">
 
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-blue-50 text-2xl font-bold text-[#2563EB]">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary-soft text-2xl font-bold text-primary">
                 {technician.userId?.name?.charAt(0) || "T"}
               </div>
 
               <div>
-                <h2 className="text-xl font-bold text-[#0F172A]">
+                <h2 className="text-xl font-bold text-heading">
                   {technician.userId?.name}
                 </h2>
 
@@ -264,14 +266,14 @@ export default function TechnicianDetailsPage() {
             </div>
 
             {/* Technician Details */}
-            <div className="space-y-5 border-t border-[#E2E8F0] pt-6">
+            <div className="space-y-5 border-t border-line pt-6">
 
               <div>
                 <p className="text-sm text-slate-500">
                   Specialty
                 </p>
 
-                <p className="mt-1 font-semibold text-[#0F172A]">
+                <p className="mt-1 font-semibold text-heading">
                   {technician.specialty}
                 </p>
               </div>
@@ -281,7 +283,7 @@ export default function TechnicianDetailsPage() {
                   Years of Experience
                 </p>
 
-                <p className="mt-1 font-semibold text-[#0F172A]">
+                <p className="mt-1 font-semibold text-heading">
                   {technician.experienceYears} years
                 </p>
               </div>
@@ -291,7 +293,7 @@ export default function TechnicianDetailsPage() {
                   Phone Number
                 </p>
 
-                <p className="mt-1 font-semibold text-[#0F172A]">
+                <p className="mt-1 font-semibold text-heading">
                   {technician.userId?.phone || "Not provided"}
                 </p>
               </div>
@@ -301,7 +303,7 @@ export default function TechnicianDetailsPage() {
                   Area
                 </p>
 
-                <p className="mt-1 font-semibold text-[#0F172A]">
+                <p className="mt-1 font-semibold text-heading">
                   {technician.userId?.area || "Not provided"}
                 </p>
               </div>
@@ -311,20 +313,49 @@ export default function TechnicianDetailsPage() {
                   About Technician
                 </p>
 
-                <p className="mt-2 leading-relaxed text-[#475569]">
+                <p className="mt-2 leading-relaxed text-secondary">
                   {technician.bio || "No biography available."}
                 </p>
               </div>
 
             </div>
+
+            <div className="mt-7 border-t border-line pt-6">
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-primary">Service menu</p>
+                  <h2 className="mt-1 text-xl font-bold text-heading">Offers from this technician</h2>
+                </div>
+                <span className="text-xs text-secondary">Starting prices · EGP</span>
+              </div>
+              {technician.services?.length ? (
+                <ul className="mt-4 divide-y divide-line rounded-xl border border-line">
+                  {technician.services.map((service) => (
+                    <li key={service._id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0">
+                        <span className="rounded-full bg-primary-soft px-2.5 py-1 text-xs font-semibold text-primary">{service.category}</span>
+                        <h3 className="mt-2 font-bold text-heading">{service.name}</h3>
+                        <p className="mt-1 text-sm leading-6 text-secondary">{service.description}</p>
+                      </div>
+                      <div className="flex shrink-0 items-center justify-between gap-3 sm:flex-col sm:items-end">
+                        <span className="font-bold text-heading">From EGP {Number(service.price).toLocaleString("en-EG")}</span>
+                        {isCustomer && <button type="button" onClick={() => setSelectedServiceId(selectedServiceId === service._id ? "" : service._id)} className={`text-sm font-semibold ${selectedServiceId === service._id ? "text-green-700" : "text-primary hover:underline"}`}>{selectedServiceId === service._id ? "Selected ✓" : "Choose service"}</button>}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-4 rounded-xl bg-page p-4 text-sm leading-6 text-secondary">No individual services have been listed. You can still describe the work you need in your request.</p>
+              )}
+            </div>
           </section>
 
           {/* Booking Section - Customers Only */}
           {isCustomer ? (
-            <section className="card p-6">
+            <section className="card p-6 lg:sticky lg:top-24">
 
               <div className="mb-6">
-                <h2 className="text-xl font-bold text-[#0F172A]">
+                <h2 className="text-xl font-bold text-heading">
                   Book a Service
                 </h2>
 
@@ -429,7 +460,7 @@ export default function TechnicianDetailsPage() {
                 </div>
 
                 {/* Booking Information */}
-                <div className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-700">
+                <div className="rounded-xl border border-primary/20 bg-primary-soft p-4 text-sm text-heading">
                   Your request will remain pending until
                   the technician accepts or rejects it.
                 </div>
@@ -448,7 +479,7 @@ export default function TechnicianDetailsPage() {
               </form>
             </section>
           ) : (
-            <section className="card p-6">
+            <section className="card p-6 lg:sticky lg:top-24">
               <h2 className="text-xl font-bold">
                 Service Booking
               </h2>
