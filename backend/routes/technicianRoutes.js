@@ -15,8 +15,17 @@ const {
   protect,
   authorizeRoles,
 } = require("../middleware/authMiddleware");
+const {
+  technicianServiceRateLimiter,
+} = require("../middleware/technicianServiceRateLimiter");
 
-// All routes require an authenticated technician
+// Apply throttling before authentication so abusive mutation traffic is
+// rejected before JWT verification or any database lookup.
+router.post("/services", technicianServiceRateLimiter, protect, authorizeRoles("TECHNICIAN"), addTechnicianService);
+router.put("/services/:serviceId", technicianServiceRateLimiter, protect, authorizeRoles("TECHNICIAN"), updateTechnicianService);
+router.delete("/services/:serviceId", technicianServiceRateLimiter, protect, authorizeRoles("TECHNICIAN"), deleteTechnicianService);
+
+// Other technician routes remain authenticated and role-restricted.
 router.use(protect, authorizeRoles("TECHNICIAN"));
 
 router.get("/profile", getTechnicianProfile);
@@ -24,9 +33,5 @@ router.get("/profile", getTechnicianProfile);
 router.put("/profile", updateTechnicianProfile);
 
 router.patch("/availability", updateAvailability);
-
-router.post("/services", addTechnicianService);
-router.put("/services/:serviceId", updateTechnicianService);
-router.delete("/services/:serviceId", deleteTechnicianService);
 
 module.exports = router;
