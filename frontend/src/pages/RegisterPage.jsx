@@ -146,7 +146,7 @@ export default function RegisterPage() {
               placeholder="Enter your full name"
               autoComplete="name"
               required
-              className="w-full rounded-lg border border-line px-4 py-3 outline-none focus:border-primary"
+              className="input"
             />
           </div>
 
@@ -164,7 +164,7 @@ export default function RegisterPage() {
               placeholder="Enter your email"
               autoComplete="email"
               required
-              className="w-full rounded-lg border border-line px-4 py-3 outline-none focus:border-primary"
+              className="input"
             />
           </div>
 
@@ -183,7 +183,7 @@ export default function RegisterPage() {
               autoComplete="new-password"
               minLength={8}
               required
-              className="w-full rounded-lg border border-line px-4 py-3 outline-none focus:border-primary"
+              className="input"
             />
           </div>
 
@@ -202,7 +202,7 @@ export default function RegisterPage() {
               inputMode="tel"
               autoComplete="tel"
               required
-              className="w-full rounded-lg border border-line px-4 py-3 outline-none focus:border-primary"
+              className="input"
             />
 
             <p className="mt-1 text-xs text-secondary">
@@ -222,7 +222,7 @@ export default function RegisterPage() {
               value={formData.area}
               onChange={handleChange}
               required
-              className="w-full rounded-lg border border-line bg-white px-4 py-3 outline-none focus:border-primary"
+              className="input"
             >
               <option value="">
                 Select your governorate / اختر محافظتك
@@ -249,7 +249,7 @@ export default function RegisterPage() {
               name="role"
               value={formData.role}
               onChange={handleChange}
-              className="w-full rounded-lg border border-line bg-white px-4 py-3 outline-none focus:border-primary"
+              className="input"
             >
               <option value="CUSTOMER">Customer</option>
               <option value="TECHNICIAN">Technician</option>
@@ -274,7 +274,7 @@ export default function RegisterPage() {
                   value={formData.specialty}
                   onChange={handleChange}
                   required
-                  className="w-full rounded-lg border border-line bg-white px-4 py-3 outline-none focus:border-primary"
+                  className="input"
                 >
                   <option value="General">General</option>
                   <option value="Plumbing">Plumbing</option>
@@ -297,7 +297,7 @@ export default function RegisterPage() {
                   min="0"
                   step="1"
                   required
-                  className="w-full rounded-lg border border-line px-4 py-3 outline-none focus:border-primary"
+                  className="input"
                 />
               </div>
 
@@ -312,7 +312,7 @@ export default function RegisterPage() {
                   onChange={handleChange}
                   placeholder="Tell customers about your experience..."
                   rows="3"
-                  className="w-full resize-none rounded-lg border border-line px-4 py-3 outline-none focus:border-primary"
+                  className="input resize-none"
                 />
               </div>
 

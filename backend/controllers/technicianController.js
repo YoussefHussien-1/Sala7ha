@@ -1,7 +1,81 @@
 
 const User = require("../models/User");
 const TechnicianProfile = require("../models/TechnicianProfile");
+const mongoose = require("mongoose");
 const { normalizeEgyptianPhone } = require("../utils/registrationValidation");
+
+const normalizeServiceInput = (input) => {
+  if (!input || typeof input !== "object") return null;
+  const name = typeof input.name === "string" ? input.name.trim() : "";
+  const description = typeof input.description === "string" ? input.description.trim() : "";
+  const category = typeof input.category === "string" ? input.category.trim() : "";
+  const price = typeof input.price === "number"
+    ? input.price
+    : typeof input.price === "string" && input.price.trim()
+      ? Number(input.price)
+      : NaN;
+  const categories = ["Electrical", "Plumbing", "AC", "Carpentry", "General"];
+
+  if (!name || name.length > 80 || !description || description.length > 240 || !categories.includes(category) || !Number.isFinite(price) || price < 0) {
+    return null;
+  }
+
+  return { name, description, category, price };
+};
+
+const addTechnicianService = async (req, res) => {
+  try {
+    const service = normalizeServiceInput(req.body);
+    if (!service) return res.status(400).json({ message: "Provide a name, description, valid category, and non-negative price." });
+
+    const profile = await TechnicianProfile.findOne({ userId: req.user._id });
+    if (!profile) return res.status(404).json({ message: "Technician profile not found." });
+
+    profile.services.push(service);
+    await profile.save();
+    return res.status(201).json({ service: profile.services[profile.services.length - 1] });
+  } catch (error) {
+    console.error("[TECHNICIAN][ADD_SERVICE]", error);
+    return res.status(500).json({ message: "Failed to add service." });
+  }
+};
+
+const updateTechnicianService = async (req, res) => {
+  try {
+    if (!mongoose.isObjectIdOrHexString(req.params.serviceId)) return res.status(400).json({ message: "Invalid service ID." });
+    const service = normalizeServiceInput(req.body);
+    if (!service) return res.status(400).json({ message: "Provide a name, description, valid category, and non-negative price." });
+
+    const profile = await TechnicianProfile.findOne({ userId: req.user._id });
+    if (!profile) return res.status(404).json({ message: "Technician profile not found." });
+    const existingService = profile.services.id(req.params.serviceId);
+    if (!existingService) return res.status(404).json({ message: "Service not found." });
+
+    Object.assign(existingService, service);
+    await profile.save();
+    return res.status(200).json({ service: existingService });
+  } catch (error) {
+    console.error("[TECHNICIAN][UPDATE_SERVICE]", error);
+    return res.status(500).json({ message: "Failed to update service." });
+  }
+};
+
+const deleteTechnicianService = async (req, res) => {
+  try {
+    if (!mongoose.isObjectIdOrHexString(req.params.serviceId)) return res.status(400).json({ message: "Invalid service ID." });
+    const profile = await TechnicianProfile.findOne({ userId: req.user._id });
+    if (!profile) return res.status(404).json({ message: "Technician profile not found." });
+    const service = profile.services.id(req.params.serviceId);
+    if (!service) return res.status(404).json({ message: "Service not found." });
+
+    service.deleteOne();
+    await profile.save();
+    return res.status(200).json({ message: "Service removed." });
+  } catch (error) {
+    console.error("[TECHNICIAN][DELETE_SERVICE]", error);
+    return res.status(500).json({ message: "Failed to delete service." });
+  }
+};
 
 // GET TECHNICIAN PROFILE
 const getTechnicianProfile = async (req, res) => {
@@ -35,6 +109,7 @@ const getTechnicianProfile = async (req, res) => {
         specialty: technicianProfile.specialty,
         experienceYears: technicianProfile.experienceYears,
         bio: technicianProfile.bio || "",
+        services: technicianProfile.services || [],
         isAvailable: technicianProfile.isAvailable,
       },
     });
@@ -175,6 +250,7 @@ const updateTechnicianProfile = async (req, res) => {
         specialty: technicianProfile.specialty,
         experienceYears: technicianProfile.experienceYears,
         bio: technicianProfile.bio || "",
+        services: technicianProfile.services || [],
         isAvailable: technicianProfile.isAvailable,
       },
     });
@@ -243,4 +319,7 @@ module.exports = {
   getTechnicianProfile,
   updateTechnicianProfile,
   updateAvailability,
+  addTechnicianService,
+  updateTechnicianService,
+  deleteTechnicianService,
 };

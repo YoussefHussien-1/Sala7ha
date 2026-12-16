@@ -1,5 +1,16 @@
 const mongoose = require("mongoose");
 
+const offeredServiceSchema = new mongoose.Schema({
+  name: { type: String, required: true, trim: true, maxlength: 80 },
+  description: { type: String, required: true, trim: true, maxlength: 240 },
+  category: {
+    type: String,
+    required: true,
+    enum: ["Electrical", "Plumbing", "AC", "Carpentry", "General"],
+  },
+  price: { type: Number, required: true, min: 0 },
+}, { timestamps: true });
+
 const technicianProfileSchema = new mongoose.Schema({
   userId: {
     type: mongoose.Schema.Types.ObjectId,
@@ -24,6 +35,11 @@ const technicianProfileSchema = new mongoose.Schema({
   bio: {
     type: String,
     trim: true,
+  },
+
+  services: {
+    type: [offeredServiceSchema],
+    default: [],
   },
 
   isAvailable: {

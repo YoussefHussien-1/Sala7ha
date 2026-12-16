@@ -1,13 +1,8 @@
-
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 
 const linkClass = ({ isActive }) =>
-  `text-sm font-medium transition ${
-    isActive
-      ? "text-primary"
-      : "text-secondary hover:text-heading"
-  }`;
+  `whitespace-nowrap text-sm font-semibold transition ${isActive ? "text-primary" : "text-secondary hover:text-heading"}`;
 
 export default function Navbar() {
   const { user, isAuthenticated, loading, logout } = useAuth();
@@ -19,102 +14,39 @@ export default function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-white/90 backdrop-blur">
-      <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
-
-        {/* Logo */}
-        <Link to="/" className="flex items-center gap-2">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary text-white">
-            <svg
-              viewBox="0 0 24 24"
-              className="h-5 w-5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z" />
+    <header className="sticky top-0 z-30 border-b border-[#F5E8DC] bg-white/95 backdrop-blur">
+      <nav className="mx-auto flex min-h-[68px] max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 sm:px-6 lg:px-8">
+        <Link to="/" className="flex shrink-0 items-center gap-2.5" aria-label="Sala7ha home">
+          <span className="text-primary">
+            <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V10Z" />
+              <path d="M9 21v-6h6v6" />
             </svg>
           </span>
-
-          <span className="text-lg font-bold text-heading">
-            Sala7ha
-          </span>
+          <span className="text-xl font-extrabold tracking-tight text-heading">Sala7ha</span>
         </Link>
 
-        
-{/* Navigation Links */}
-<div className="hidden items-center gap-6 md:flex">
-  <NavLink to="/" end className={linkClass}>
-    Home
-  </NavLink>
+        <div className="order-3 flex w-full items-center gap-5 overflow-x-auto pb-1 sm:order-2 sm:w-auto sm:pb-0">
+          <NavLink to="/" end className={linkClass}>Home</NavLink>
+          {(!isAuthenticated || user?.role === "CUSTOMER") && <NavLink to="/technicians" className={linkClass}>Find Technicians</NavLink>}
+          {isAuthenticated && user?.role === "CUSTOMER" && <NavLink to="/requests" className={linkClass}>My Requests</NavLink>}
+          {isAuthenticated && user?.role === "TECHNICIAN" && <>
+            <NavLink to="/technician/requests" className={linkClass}>Incoming Requests</NavLink>
+            <NavLink to="/technician/profile" className={linkClass}>My Profile</NavLink>
+          </>}
+        </div>
 
-  {/* Customers can find technicians */}
-  {(!isAuthenticated || user?.role === "CUSTOMER") && (
-    <NavLink to="/technicians" className={linkClass}>
-      Find Technicians
-    </NavLink>
-  )}
-
-  {/* Customer Dashboard */}
-  {isAuthenticated && user?.role === "CUSTOMER" && (
-    <NavLink to="/requests" className={linkClass}>
-      My Requests
-    </NavLink>
-  )}
-
-  {/* Technician Dashboard */}
-  {isAuthenticated && user?.role === "TECHNICIAN" && (
-    <>
-      <NavLink to="/technician/requests" className={linkClass}>
-        Incoming Requests
-      </NavLink>
-
-      <NavLink to="/technician/profile" className={linkClass}>
-        My Profile
-      </NavLink>
-    </>
-  )}
-</div>
-
-
-        {/* Authentication Section */}
-        <div className="flex items-center gap-3">
-
-          {loading ? (
-            <span className="text-sm text-secondary">
-              Loading...
+        <div className="order-2 flex shrink-0 items-center gap-2 sm:order-3 sm:gap-3">
+          {loading ? <span className="text-sm text-secondary">Loading...</span> : isAuthenticated ? <>
+            <span className="hidden text-right sm:block">
+              <span className="block max-w-32 truncate text-sm font-semibold text-heading">{user.name}</span>
+              <span className="block text-xs capitalize text-secondary">{user.role?.toLowerCase()}</span>
             </span>
-          ) : isAuthenticated ? (
-            <>
-              <div className="hidden text-right sm:block">
-                <p className="text-sm font-semibold text-heading">
-                  {user.name}
-                </p>
-
-                <p className="text-xs text-secondary">
-                  {user.role}
-                </p>
-              </div>
-
-              <button
-                onClick={handleLogout}
-                className="btn-secondary"
-              >
-                Logout
-              </button>
-            </>
-          ) : (
-            <>
-              <Link to="/login" className="btn-secondary">
-                Login
-              </Link>
-
-              <Link to="/register" className="btn-primary">
-                Sign up
-              </Link>
-            </>
-          )}
-
+            <button onClick={handleLogout} className="btn-secondary !px-3 !py-2 sm:!px-4">Logout</button>
+          </> : <>
+            <Link to="/login" className="inline-flex items-center justify-center rounded-lg border border-primary/50 bg-white px-3.5 py-2 text-sm font-semibold text-primary transition hover:bg-primary-soft sm:px-4">Sign in</Link>
+            <Link to="/register" className="btn-primary !rounded-lg !px-3.5 !py-2 sm:!px-4">Sign up</Link>
+          </>}
         </div>
       </nav>
     </header>
