@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import TechnicianCard from "../components/TechnicianCard";
@@ -15,11 +15,10 @@ export default function TechniciansPage() {
   const area = EGYPT_GOVERNORATES.find((item) => item.value === searchParams.get("area"))?.value || "";
   const query = (searchParams.get("q") || "").slice(0, 80);
   const sort = searchParams.get("sort") === "price" ? "price" : "experience";
-  const [searchInput, setSearchInput] = useState(query);
+  const [inputReset, setInputReset] = useState(0);
+  const searchFormRef = useRef(null);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState({ key: "", technicians: [], error: "" });
-
-  useEffect(() => setSearchInput(query), [query]);
 
   const requestKey = `${specialty}|${area}|${query}|${sort}|${attempt}`;
   const loading = result.key !== requestKey;
@@ -43,18 +42,22 @@ export default function TechniciansPage() {
   }, [specialty, area, query, sort, requestKey]);
 
   const updateFilters = (changes) => {
-    const next = { specialty, area, q: query, sort, ...changes };
+    const currentInput = searchFormRef.current
+      ? new FormData(searchFormRef.current).get("q")
+      : query;
+    const next = { specialty, area, q: String(currentInput || "").trim().slice(0, 80), sort, ...changes };
     setSearchParams(Object.fromEntries(Object.entries(next).filter(([, value]) => value)));
   };
 
   const hasFilters = Boolean(specialty || area || query || sort !== "experience");
   const clearFilters = () => {
-    setSearchInput("");
+    setInputReset((current) => current + 1);
     setSearchParams({});
   };
   const submitSearch = (event) => {
     event.preventDefault();
-    updateFilters({ q: searchInput.trim().slice(0, 80) });
+    const submittedQuery = new FormData(event.currentTarget).get("q");
+    updateFilters({ q: String(submittedQuery || "").trim().slice(0, 80) });
   };
 
   return (
@@ -63,11 +66,11 @@ export default function TechniciansPage() {
         <p className="text-sm font-semibold text-primary">Browse local professionals</p>
         <h1 className="mt-1 text-3xl font-bold tracking-tight text-heading sm:text-4xl">Find the right technician</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-secondary">Compare available technicians, their service offers, and starting prices before you book.</p>
-        <form onSubmit={submitSearch} className="mt-5 flex max-w-3xl gap-2">
+        <form ref={searchFormRef} onSubmit={submitSearch} className="mt-5 flex max-w-3xl gap-2">
           <label className="sr-only" htmlFor="technician-query">Search by technician or service</label>
           <div className="flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-line bg-white px-4 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
             <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-secondary" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
-            <input id="technician-query" className="min-w-0 flex-1 border-0 py-3 text-sm text-heading outline-none placeholder:text-slate-400 focus:ring-0" placeholder="Name, service, or keyword" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} />
+            <input key={`${query}:${inputReset}`} id="technician-query" name="q" defaultValue={query} className="min-w-0 flex-1 border-0 py-3 text-sm text-heading outline-none placeholder:text-slate-400 focus:ring-0" placeholder="Name, service, or keyword" />
           </div>
           <button className="btn-primary shrink-0" type="submit">Search</button>
         </form>
