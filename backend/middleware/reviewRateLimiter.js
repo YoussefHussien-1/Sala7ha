@@ -11,9 +11,10 @@ const createReviewRateLimiter = (limit, message) => rateLimit({
   // and does not accept arbitrary X-Forwarded-For values as the client identity.
 });
 
-// Submitting reviews is rare; reading them happens on page loads.
+// Submissions share the service request limit; reading happens on page loads.
+// Limits are per client IP, so several users on one network share them.
 const reviewSubmissionRateLimiter = createReviewRateLimiter(
-  10,
+  20,
   "Too many review submissions. Please try again later."
 );
 
