@@ -29,7 +29,10 @@ export default function Navbar() {
         <div className="order-3 flex w-full items-center gap-5 overflow-x-auto pb-1 sm:order-2 sm:w-auto sm:pb-0">
           <NavLink to="/" end className={linkClass}>Home</NavLink>
           {(!isAuthenticated || user?.role === "CUSTOMER") && <NavLink to="/technicians" className={linkClass}>Find Technicians</NavLink>}
-          {isAuthenticated && user?.role === "CUSTOMER" && <NavLink to="/requests" className={linkClass}>My Requests</NavLink>}
+          {isAuthenticated && user?.role === "CUSTOMER" && <>
+            <NavLink to="/requests" className={linkClass}>My Requests</NavLink>
+            <NavLink to="/favorites" className={linkClass}>Favorites</NavLink>
+          </>}
           {isAuthenticated && user?.role === "TECHNICIAN" && <>
             <NavLink to="/technician/requests" className={linkClass}>Incoming Requests</NavLink>
             <NavLink to="/technician/profile" className={linkClass}>My Profile</NavLink>

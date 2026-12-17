@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import FavoriteButton from "./FavoriteButton";
 import { EGYPT_GOVERNORATES } from "../constants/egyptGovernorates";
 
 const formatExperience = (years) => {
@@ -6,8 +7,10 @@ const formatExperience = (years) => {
   return `${years} ${years === 1 ? "year" : "years"}`;
 };
 
-export default function TechnicianCard({ technician }) {
+export default function TechnicianCard({ technician, onFavoriteError }) {
   const governorate = EGYPT_GOVERNORATES.find((item) => item.value === technician.area);
+  // Search only lists available technicians; saved favorites may be busy.
+  const isAvailable = technician.isAvailable !== false;
   const services = technician.services || [];
   const listedPrices = services.map((service) => Number(service.price)).filter(Number.isFinite);
   const startingPrice = technician.startingPrice ?? (listedPrices.length ? Math.min(...listedPrices) : null);
@@ -21,7 +24,7 @@ export default function TechnicianCard({ technician }) {
           <p className="mt-0.5 break-words text-sm font-medium text-primary">{technician.specialty}</p>
           <p className="mt-1 text-xs text-secondary">{governorate?.label || technician.area} <span aria-hidden="true">·</span> {formatExperience(technician.experienceYears)} experience</p>
         </div>
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700"><span className="h-1.5 w-1.5 rounded-full bg-green-500" />Available</span>
+        <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${isAvailable ? "bg-green-50 text-green-700" : "bg-slate-100 text-slate-600"}`}><span className={`h-1.5 w-1.5 rounded-full ${isAvailable ? "bg-green-500" : "bg-slate-400"}`} />{isAvailable ? "Available" : "Busy"}</span>
       </div>
 
       {services.length > 0 ? (
@@ -46,7 +49,10 @@ export default function TechnicianCard({ technician }) {
 
       <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-4">
         <div><p className="text-xs text-secondary">Starting price</p><p className="mt-0.5 font-bold text-heading">{startingPrice === null ? "Ask for price" : `From EGP ${Number(startingPrice).toLocaleString("en-EG")}`}</p></div>
-        <Link to={`/technicians/${technician.id}`} className="btn-primary !px-3.5 !py-2.5 text-center">View profile</Link>
+        <div className="flex shrink-0 items-center gap-2">
+          <FavoriteButton technicianId={technician.id} technicianName={technician.name} onError={onFavoriteError} />
+          <Link to={`/technicians/${technician.id}`} className="btn-primary !px-3.5 !py-2.5 text-center">View profile</Link>
+        </div>
       </div>
     </article>
   );
