@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { EGYPT_GOVERNORATES } from "../constants/egyptGovernorates";
+import StarRating from "./StarRating";
 
 const formatExperience = (years) => {
   if (!years) return "Less than 1 year";
@@ -20,6 +21,8 @@ export default function TechnicianCard({ technician }) {
           <h2 dir="auto" className="break-words text-left font-bold text-heading">{technician.name}</h2>
           <p className="mt-0.5 break-words text-sm font-medium text-primary">{technician.specialty}</p>
           <p className="mt-1 text-xs text-secondary">{governorate?.label || technician.area} <span aria-hidden="true">·</span> {formatExperience(technician.experienceYears)} experience</p>
+          {/* Rating line only when the data includes ratings (search results do). */}
+          {typeof technician.reviewCount === "number" && (technician.reviewCount > 0 ? <p className="mt-1.5 flex items-center gap-1.5 text-xs text-secondary"><StarRating value={technician.averageRating} size="sm" /><span className="font-semibold text-heading">{Number(technician.averageRating).toFixed(1)}</span><span>({technician.reviewCount} {technician.reviewCount === 1 ? "review" : "reviews"})</span></p> : <p className="mt-1.5 text-xs text-secondary">No reviews yet</p>)}
         </div>
         <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700"><span className="h-1.5 w-1.5 rounded-full bg-green-500" />Available</span>
       </div>
