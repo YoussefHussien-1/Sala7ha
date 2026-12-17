@@ -88,6 +88,7 @@ The following functionality is currently present in the codebase:
 | Technician dashboard | Technician views assigned incoming requests |
 | Request decisions | Technician accepts or rejects a pending request |
 | Request lifecycle | Technician starts an accepted job and marks an in-progress job as completed (implemented in the current feature branch; pending PR merge) |
+| Favorite technicians | Customer saves or removes technicians and opens them from a Favorites page |
 
 ### Current request statuses
 
@@ -485,7 +486,8 @@ Sala7ha/
 │   ├── models/
 │   │   ├── User.js
 │   │   ├── TechnicianProfile.js
-│   │   └── ServiceRequest.js
+│   │   ├── ServiceRequest.js
+│   │   └── Favorite.js
 │   ├── routes/
 │   ├── tests/
 │   ├── utils/
@@ -661,6 +663,27 @@ The status endpoint accepts one of these bodies:
 - `{"status":"COMPLETED"}` when the current status is `IN_PROGRESS`.
 
 The backend checks the assigned technician and expected current status in the database update itself. Each successful transition records its corresponding timestamp: `acceptedAt`, `rejectedAt`, `startedAt`, or `completedAt`. The customer cancellation endpoint is not part of this first PR and will be documented with Feature 1.2.
+
+### Favorites
+
+| Method | Endpoint | Access | Purpose |
+|---|---|---|---|
+| GET | `/api/favorites` | Customer | List the signed-in customer's saved technicians, newest first |
+| POST | `/api/favorites` | Customer | Save a technician to the signed-in customer's favorites |
+| DELETE | `/api/favorites/:technicianId` | Customer | Remove a technician from the signed-in customer's favorites |
+
+`technicianId` is the technician's profile ID: the same `id` returned by `GET /api/technicians` and used by `GET /api/technicians/:id`.
+
+- **List:** returns `{ success, count, favorites }`. Each favorite is `{ id, technicianId, createdAt, technician }`. `technician` has the same fields as a `GET /api/technicians` result (`id`, `name`, `area`, `specialty`, `experienceYears`, `bio`, `services`, `startingPrice`) plus `isAvailable`, because a saved technician may be busy. Favorites whose technician account no longer exists are left out. Email and phone are never returned.
+- **Add:** body `{"technicianId":"<technician profile id>"}`. Returns `201` with `favorite` in the same shape as a list item. Returns `400` for a missing or invalid ID, `404` if the technician does not exist, and `409` if the technician is already saved.
+- **Remove:** returns `200` with `technicianId`. Returns `400` for an invalid ID and `404` if the technician is not in the signed-in customer's favorites.
+
+Rules enforced by the backend:
+
+- The owner always comes from the authentication token. A `customerId` sent in the body or query string is ignored, so a customer can only read and change their own favorites.
+- A unique database index on `(customerId, technicianId)` prevents duplicate favorites, including two simultaneous requests.
+- A missing or invalid token returns `401`. Technician accounts receive `403`.
+- All favorites routes share a rate limit of 100 requests per 15 minutes per client and return `429` when it is exceeded.
 
 When a feature changes an API, update this section in the same PR. Include the method, endpoint, access rule, request body, and response summary. Keep planned API endpoints in the related Phase 2 Issue until implemented.
 
