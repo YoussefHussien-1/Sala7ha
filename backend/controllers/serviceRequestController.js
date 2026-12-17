@@ -2,6 +2,9 @@ const mongoose = require("mongoose");
 
 const ServiceRequest = require("../models/ServiceRequest");
 const TechnicianProfile = require("../models/TechnicianProfile");
+const {
+  getTechnicianTransition,
+} = require("../utils/serviceRequestLifecycle");
 
 // Return all requests created by the currently authenticated customer.
 const getCustomerRequests = async (req, res) => {
@@ -73,12 +76,17 @@ const getTechnicianRequests = async (req, res) => {
   }
 };
 
-// A technician may accept or reject only a pending request assigned to them.
+// A technician may move an assigned request through the allowed lifecycle.
 const updateRequestStatus = async (req, res) => {
   try {
-    const { status } = req.body || {};
-    const requestId = req.params.id;
+    if (!req.user || req.user.role !== "TECHNICIAN") {
+      return res.status(403).json({
+        success: false,
+        message: "Only technicians can update request progress.",
+      });
+    }
 
+    const requestId = req.params.id;
     if (!mongoose.isValidObjectId(requestId)) {
       return res.status(400).json({
         success: false,
@@ -86,10 +94,12 @@ const updateRequestStatus = async (req, res) => {
       });
     }
 
-    if (!["ACCEPTED", "REJECTED"].includes(status)) {
+    const { status } = req.body || {};
+    const transition = getTechnicianTransition(status);
+    if (!transition) {
       return res.status(400).json({
         success: false,
-        message: "Status must be ACCEPTED or REJECTED.",
+        message: "Status must be ACCEPTED, REJECTED, IN_PROGRESS, or COMPLETED.",
       });
     }
 
@@ -104,15 +114,20 @@ const updateRequestStatus = async (req, res) => {
       });
     }
 
-    // Include PENDING in the query so two simultaneous actions cannot
-    // overwrite a status after the first action has already been saved.
+    // The expected current status is part of the update filter. This makes
+    // the transition atomic and prevents simultaneous actions from skipping it.
     const updatedRequest = await ServiceRequest.findOneAndUpdate(
       {
         _id: requestId,
         technicianId: technicianProfile._id,
-        status: "PENDING",
+        status: transition.from,
       },
-      { $set: { status } },
+      {
+        $set: {
+          status,
+          [transition.timestampField]: new Date(),
+        },
+      },
       {
         new: true,
         runValidators: true,
@@ -134,13 +149,12 @@ const updateRequestStatus = async (req, res) => {
     if (updatedRequest) {
       return res.status(200).json({
         success: true,
-        message: `Request ${status.toLowerCase()} successfully.`,
+        message: `Request moved to ${status.replace("_", " ").toLowerCase()} successfully.`,
         request: updatedRequest,
       });
     }
 
-    // Explain why the update did not match without exposing another
-    // technician's request to the current user.
+    // Explain a failed update without exposing another technician's request.
     const existingRequest = await ServiceRequest.findById(requestId).select(
       "technicianId status"
     );
@@ -164,11 +178,11 @@ const updateRequestStatus = async (req, res) => {
 
     return res.status(409).json({
       success: false,
-      message: `This request is already ${existingRequest.status.toLowerCase()}.`,
+      message: `This request cannot move from ${existingRequest.status} to ${status}.`,
+      currentStatus: existingRequest.status,
     });
   } catch (error) {
     console.error("[SERVICE_REQUESTS][UPDATE_STATUS]", error);
-
     return res.status(500).json({
       success: false,
       message: "Failed to update the service request status.",

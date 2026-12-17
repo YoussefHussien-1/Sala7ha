@@ -1,4 +1,3 @@
-
 import api from "./api";
 
 // Get technician details
@@ -10,5 +9,11 @@ export const getTechnicianDetails = async (id) => {
 // Create a booking request
 export const createServiceRequest = async (bookingData) => {
   const response = await api.post("/requests", bookingData);
+  return response.data;
+};
+
+// Update the status of a request assigned to the signed-in technician.
+export const updateServiceRequestStatus = async (requestId, status) => {
+  const response = await api.patch(`/requests/${requestId}/status`, { status });
   return response.data;
 };
