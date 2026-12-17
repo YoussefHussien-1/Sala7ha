@@ -66,7 +66,10 @@ export default function ReviewForm({ serviceRequestId, technicianName, onSubmitt
                 name={`rating-${serviceRequestId}`}
                 value={value}
                 checked={rating === value}
-                onChange={() => setRating(value)}
+                onChange={() => {
+                  setRating(value);
+                  setError("");
+                }}
                 disabled={submitting}
                 className="peer sr-only"
               />
