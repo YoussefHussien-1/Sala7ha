@@ -17,9 +17,10 @@ const {
   serviceRequestRateLimiter,
 } = require("../middleware/serviceRequestRateLimiter");
 
-// Read-only dashboard routes require authentication.
+// Apply rate limiting before authentication and database access on all service request routes.
 router.get(
   "/customer",
+  serviceRequestRateLimiter,
   protect,
   authorizeRoles("CUSTOMER"),
   getCustomerRequests
@@ -27,12 +28,12 @@ router.get(
 
 router.get(
   "/technician",
+  serviceRequestRateLimiter,
   protect,
   authorizeRoles("TECHNICIAN"),
   getTechnicianRequests
 );
 
-// Apply rate limiting before authentication and database access on mutations.
 router.patch(
   "/:id/status",
   serviceRequestRateLimiter,
