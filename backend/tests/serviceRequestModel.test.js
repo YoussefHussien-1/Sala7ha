@@ -28,3 +28,12 @@ test("service request model defines technician lifecycle audit fields", () => {
     assert.ok(ServiceRequest.schema.path(field), `${field} should exist`);
   }
 });
+
+test("service request model defines customer cancellation audit fields", () => {
+  assert.ok(ServiceRequest.schema.path("cancelledAt"));
+  assert.ok(ServiceRequest.schema.path("cancellationReason"));
+  assert.equal(
+    ServiceRequest.schema.path("cancellationReason").options.maxlength,
+    500
+  );
+});

@@ -5,6 +5,7 @@ import RequestStatusBadge from "../components/RequestStatusBadge";
 import RequestStatusTracker from "../components/RequestStatusTracker";
 import { useAuth } from "../context/useAuth";
 import api from "../services/api";
+import { cancelServiceRequest } from "../services/serviceRequestService";
 import {
   formatCreatedAt,
   formatDateTime,
@@ -21,7 +22,6 @@ const FILTERS = [
   { value: "CANCELLED", label: "Cancelled" },
 ];
 
-
 export default function MyRequestsPage() {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
@@ -31,11 +31,16 @@ export default function MyRequestsPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [cancelDialogId, setCancelDialogId] = useState("");
+  const [cancellationReason, setCancellationReason] = useState("");
+  const [cancellingId, setCancellingId] = useState("");
 
   const loadRequests = useCallback(async (showRefresh = false) => {
     if (showRefresh) setRefreshing(true);
     else setLoading(true);
     setError("");
+    setSuccess("");
 
     try {
       const response = await api.get("/requests/customer");
@@ -118,6 +123,44 @@ export default function MyRequestsPage() {
     return requests.filter((request) => request.status === activeFilter);
   }, [requests, activeFilter]);
 
+  const openCancellationForm = (requestId) => {
+    setError("");
+    setSuccess("");
+    setCancellationReason("");
+    setCancelDialogId(requestId);
+  };
+
+  const handleCancelRequest = async (requestId) => {
+    if (cancellingId) return;
+
+    setCancellingId(requestId);
+    setError("");
+    setSuccess("");
+
+    try {
+      const response = await cancelServiceRequest(
+        requestId,
+        cancellationReason
+      );
+
+      setRequests((currentRequests) =>
+        currentRequests.map((request) =>
+          request._id === requestId ? response.request : request
+        )
+      );
+      setCancelDialogId("");
+      setCancellationReason("");
+      setSuccess("Your service request has been cancelled.");
+    } catch (requestError) {
+      setError(
+        requestError.response?.data?.message ||
+          "Could not cancel this request. Please try again."
+      );
+    } finally {
+      setCancellingId("");
+    }
+  };
+
   if (authLoading || loading) {
     return (
       <div className="flex min-h-[55vh] items-center justify-center">
@@ -141,7 +184,7 @@ export default function MyRequestsPage() {
             My Requests
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-secondary">
-            Track each request from the technician&apos;s response through the completion of your service.
+            Track each request from the technician&apos;s response through the completion of your service. You can cancel before work begins.
           </p>
         </div>
 
@@ -169,6 +212,12 @@ export default function MyRequestsPage() {
       {error && (
         <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {error}
+        </div>
+      )}
+
+      {success && (
+        <div role="status" className="mb-5 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700">
+          {success}
         </div>
       )}
 
@@ -215,6 +264,9 @@ export default function MyRequestsPage() {
           {visibleRequests.map((request) => {
             const technicianProfile = request.technicianId || {};
             const technician = technicianProfile.userId || {};
+            const canCancel = ["PENDING", "ACCEPTED"].includes(request.status);
+            const isCancellationOpen = cancelDialogId === request._id;
+            const isCancelling = cancellingId === request._id;
 
             return (
               <article key={request._id} className="card overflow-hidden">
@@ -230,7 +282,19 @@ export default function MyRequestsPage() {
                       Submitted {formatCreatedAt(request.createdAt) || "recently"}
                     </p>
                   </div>
-                  <RequestStatusBadge status={request.status} />
+                  <div className="flex flex-wrap items-center gap-3">
+                    <RequestStatusBadge status={request.status} />
+                    {canCancel && !isCancellationOpen && (
+                      <button
+                        type="button"
+                        onClick={() => openCancellationForm(request._id)}
+                        disabled={Boolean(cancellingId)}
+                        className="btn-secondary disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        Cancel request
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="grid gap-6 p-5 sm:grid-cols-2 sm:p-6">
@@ -293,9 +357,63 @@ export default function MyRequestsPage() {
                         Completed: {formatDateTime(request.completedAt)}
                       </p>
                     )}
+                    {request.cancelledAt && (
+                      <p className="text-xs text-secondary">
+                        Cancelled: {formatDateTime(request.cancelledAt)}
+                      </p>
+                    )}
+                    {request.cancellationReason && (
+                      <p className="text-sm leading-6 text-secondary">
+                        <span className="font-semibold text-heading">Cancellation reason: </span>
+                        {request.cancellationReason}
+                      </p>
+                    )}
+
+                    {canCancel && isCancellationOpen && (
+                      <div className="rounded-xl border border-line bg-page p-4">
+                        <label
+                          htmlFor={`cancellation-reason-${request._id}`}
+                          className="block text-sm font-semibold text-heading"
+                        >
+                          Cancellation reason <span className="font-normal text-secondary">(optional)</span>
+                        </label>
+                        <textarea
+                          id={`cancellation-reason-${request._id}`}
+                          value={cancellationReason}
+                          onChange={(event) => setCancellationReason(event.target.value)}
+                          maxLength={500}
+                          rows={3}
+                          placeholder="Tell the technician why you are cancelling..."
+                          className="mt-2 w-full resize-y rounded-xl border border-line bg-white p-3 text-sm text-heading outline-none transition focus:border-primary"
+                        />
+                        <p className="mt-1 text-right text-xs text-secondary">
+                          {cancellationReason.length}/500
+                        </p>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleCancelRequest(request._id)}
+                            disabled={Boolean(cancellingId)}
+                            className="btn-primary disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            {isCancelling ? "Cancelling..." : "Confirm cancellation"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCancelDialogId("");
+                              setCancellationReason("");
+                            }}
+                            disabled={Boolean(cancellingId)}
+                            className="btn-secondary disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            Keep request
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
-
               </article>
             );
           })}
