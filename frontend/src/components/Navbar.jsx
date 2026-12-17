@@ -1,5 +1,6 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
+import NotificationBell from "./NotificationBell";
 
 const linkClass = ({ isActive }) =>
   `whitespace-nowrap text-sm font-semibold transition ${isActive ? "text-primary" : "text-secondary hover:text-heading"}`;
@@ -38,6 +39,9 @@ export default function Navbar() {
 
         <div className="order-2 flex shrink-0 items-center gap-2 sm:order-3 sm:gap-3">
           {loading ? <span className="text-sm text-secondary">Loading...</span> : isAuthenticated ? <>
+          {["CUSTOMER", "TECHNICIAN"].includes(user?.role) && (
+  <NotificationBell key={user._id || user.id} />
+)}
             <span className="hidden text-right sm:block">
               <span className="block max-w-32 truncate text-sm font-semibold text-heading">{user.name}</span>
               <span className="block text-xs capitalize text-secondary">{user.role?.toLowerCase()}</span>

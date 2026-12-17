@@ -1,4 +1,7 @@
 const mongoose = require("mongoose");
+const {
+  createNotification,
+} = require("../utils/notificationService");
 
 const ServiceRequest = require("../models/ServiceRequest");
 const TechnicianProfile = require("../models/TechnicianProfile");
@@ -147,6 +150,32 @@ const updateRequestStatus = async (req, res) => {
       });
 
     if (updatedRequest) {
+      const notificationMessages = {
+  ACCEPTED: "Your service request has been accepted.",
+  REJECTED: "Your service request has been rejected.",
+  IN_PROGRESS: "Your service is now in progress.",
+  COMPLETED: "Your service has been completed.",
+};
+
+try {
+  await createNotification({
+    recipientId: updatedRequest.customerId._id,
+    title: "Service Request Update",
+    message: notificationMessages[status],
+    requestId: updatedRequest._id,
+  });
+
+  if (["IN_PROGRESS", "COMPLETED"].includes(status)) {
+    await createNotification({
+      recipientId: req.user._id,
+      title: "Service Progress Update",
+      message: notificationMessages[status],
+      requestId: updatedRequest._id,
+    });
+  }
+} catch (notificationError) {
+  console.error("[NOTIFICATION][STATUS]", notificationError);
+}
       return res.status(200).json({
         success: true,
         message: `Request moved to ${status.replace("_", " ").toLowerCase()} successfully.`,
@@ -303,6 +332,18 @@ const createServiceRequest = async (req, res) => {
       scheduledAt,
       status: "PENDING",
     });
+
+    try {
+  await createNotification({
+    recipientId: technician.userId,
+    title: "New Service Request",
+    message: "You have received a new service request.",
+    requestId: request._id,
+  });
+} catch (notificationError) {
+  console.error("[NOTIFICATION][CREATE]", notificationError);
+}
+
 
     // Return successful response
     return res.status(201).json({
