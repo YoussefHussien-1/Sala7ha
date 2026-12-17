@@ -1,5 +1,6 @@
 const User = require("../models/User");
 const TechnicianProfile = require("../models/TechnicianProfile");
+const { withRatingSummaries } = require("../utils/technicianRatings");
 const { getSpecialtyPattern } = require("../constants/specialties");
 const { normalizeGovernorate } = require("../utils/registrationValidation");
 
@@ -87,6 +88,9 @@ const searchTechnicians = async (req, res) => {
         )
       );
     }
+
+    // Added after filtering so only the listed technicians are aggregated.
+    technicians = await withRatingSummaries(technicians);
 
     technicians.sort((first, second) => {
       if (sort === "price") {
