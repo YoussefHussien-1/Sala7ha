@@ -3,8 +3,11 @@ import { useNavigate } from "react-router-dom";
 
 import RequestStatusBadge from "../components/RequestStatusBadge";
 import RequestStatusTracker from "../components/RequestStatusTracker";
+import ReviewForm from "../components/ReviewForm";
+import StarRating from "../components/StarRating";
 import { useAuth } from "../context/useAuth";
 import api from "../services/api";
+import { getMyReviews } from "../services/reviewService";
 import { cancelServiceRequest } from "../services/serviceRequestService";
 import {
   formatCreatedAt,
@@ -35,6 +38,9 @@ export default function MyRequestsPage() {
   const [cancelDialogId, setCancelDialogId] = useState("");
   const [cancellationReason, setCancellationReason] = useState("");
   const [cancellingId, setCancellingId] = useState("");
+  // null means the reviews could not be loaded; requests still show.
+  const [myReviews, setMyReviews] = useState([]);
+  const [reviewFormId, setReviewFormId] = useState("");
 
   const loadRequests = useCallback(async (showRefresh = false) => {
     if (showRefresh) setRefreshing(true);
@@ -43,8 +49,12 @@ export default function MyRequestsPage() {
     setSuccess("");
 
     try {
-      const response = await api.get("/requests/customer");
+      const [response, reviews] = await Promise.all([
+        api.get("/requests/customer"),
+        getMyReviews().catch(() => null),
+      ]);
       setRequests(response.data.requests || []);
+      setMyReviews(reviews);
     } catch (requestError) {
       setError(
         requestError.response?.data?.message ||
@@ -71,11 +81,14 @@ export default function MyRequestsPage() {
 
     let isActive = true;
 
-    api
-      .get("/requests/customer")
-      .then((response) => {
+    Promise.all([
+      api.get("/requests/customer"),
+      getMyReviews().catch(() => null),
+    ])
+      .then(([response, reviews]) => {
         if (isActive) {
           setRequests(response.data.requests || []);
+          setMyReviews(reviews);
         }
       })
       .catch((requestError) => {
@@ -122,6 +135,31 @@ export default function MyRequestsPage() {
     if (activeFilter === "ALL") return requests;
     return requests.filter((request) => request.status === activeFilter);
   }, [requests, activeFilter]);
+
+  const reviewsByRequestId = useMemo(
+    () => new Map((myReviews || []).map((review) => [String(review.serviceRequestId), review])),
+    [myReviews]
+  );
+
+  const openReviewForm = (requestId) => {
+    setError("");
+    setSuccess("");
+    setReviewFormId(requestId);
+  };
+
+  const handleReviewSubmitted = (review) => {
+    setMyReviews((currentReviews) => [review, ...(currentReviews || [])]);
+    setReviewFormId("");
+    setSuccess("Thank you! Your review has been submitted.");
+  };
+
+  // The backend refused the review (e.g. already reviewed in another tab):
+  // reload so the page shows the saved review, then explain why.
+  const handleReviewConflict = async (message) => {
+    setReviewFormId("");
+    await loadRequests(true);
+    setError(message);
+  };
 
   const openCancellationForm = (requestId) => {
     setError("");
@@ -184,7 +222,7 @@ export default function MyRequestsPage() {
             My Requests
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-secondary">
-            Track each request from the technician&apos;s response through the completion of your service. You can cancel before work begins.
+            Track each request from the technician&apos;s response through the completion of your service. You can cancel before work begins and rate the technician once the service is completed.
           </p>
         </div>
 
@@ -267,6 +305,7 @@ export default function MyRequestsPage() {
             const canCancel = ["PENDING", "ACCEPTED"].includes(request.status);
             const isCancellationOpen = cancelDialogId === request._id;
             const isCancelling = cancellingId === request._id;
+            const review = reviewsByRequestId.get(String(request._id));
 
             return (
               <article key={request._id} className="card overflow-hidden">
@@ -410,6 +449,58 @@ export default function MyRequestsPage() {
                             Keep request
                           </button>
                         </div>
+                      </div>
+                    )}
+
+                    {request.status === "COMPLETED" && (
+                      <div className="rounded-xl border border-line bg-page p-4">
+                        {review ? (
+                          <>
+                            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                              Your review
+                            </p>
+                            <div className="mt-2 flex items-center gap-2">
+                              <StarRating value={review.rating} />
+                              <span className="text-sm font-semibold text-heading">{review.rating}/5</span>
+                            </div>
+                            {review.comment && (
+                              <p dir="auto" className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-heading">
+                                {review.comment}
+                              </p>
+                            )}
+                            <p className="mt-2 text-xs text-secondary">
+                              Reviewed {formatCreatedAt(review.createdAt)}
+                            </p>
+                          </>
+                        ) : myReviews === null ? (
+                          <p className="text-sm text-secondary">
+                            Your review for this request could not be loaded. Refresh to try again.
+                          </p>
+                        ) : reviewFormId === request._id ? (
+                          <ReviewForm
+                            serviceRequestId={request._id}
+                            technicianName={technician.name}
+                            onSubmitted={handleReviewSubmitted}
+                            onConflict={handleReviewConflict}
+                            onCancel={() => setReviewFormId("")}
+                          />
+                        ) : (
+                          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                              <p className="text-sm font-semibold text-heading">How was the service?</p>
+                              <p className="mt-0.5 text-sm text-secondary">
+                                Rate {technician.name || "your technician"} to help other customers.
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => openReviewForm(request._id)}
+                              className="btn-primary shrink-0"
+                            >
+                              Rate technician
+                            </button>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
