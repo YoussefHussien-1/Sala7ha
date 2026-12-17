@@ -19,6 +19,7 @@ export default function TechniciansPage() {
   const searchFormRef = useRef(null);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState({ key: "", technicians: [], error: "" });
+  const [favoriteError, setFavoriteError] = useState("");
 
   const requestKey = `${specialty}|${area}|${query}|${sort}|${attempt}`;
   const loading = result.key !== requestKey;
@@ -120,7 +121,9 @@ export default function TechniciansPage() {
 
           {!loading && !error && technicians.length === 0 && <div className="card px-6 py-14 text-center"><h2 className="text-lg font-bold text-heading">No technicians match these filters</h2><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-secondary">Try another service, keyword, or governorate.</p>{hasFilters && <button type="button" onClick={clearFilters} className="btn-primary mt-5">Clear filters</button>}</div>}
 
-          {!loading && technicians.length > 0 && <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">{technicians.map((technician) => <TechnicianCard key={technician.id} technician={technician} />)}</div>}
+          {favoriteError && <div role="alert" className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"><span>{favoriteError}</span><button type="button" onClick={() => setFavoriteError("")} className="shrink-0 font-semibold hover:underline">Dismiss</button></div>}
+
+          {!loading && technicians.length > 0 && <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">{technicians.map((technician) => <TechnicianCard key={technician.id} technician={technician} onFavoriteError={setFavoriteError} />)}</div>}
         </div>
       </div>
     </section>
