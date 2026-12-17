@@ -190,7 +190,7 @@ export default function TechnicianRequestsPage() {
             Incoming Requests
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-secondary">
-            Review assigned requests, accept suitable jobs, and update their progress through completion.
+            Review assigned requests, accept suitable jobs, and update their progress through completion. Customer cancellations are shown here as well.
           </p>
         </div>
 
@@ -352,6 +352,14 @@ export default function TechnicianRequestsPage() {
                   )}
                   {request.completedAt && (
                     <InfoItem label="Completed at" value={formatDateTime(request.completedAt)} />
+                  )}
+                  {request.cancelledAt && (
+                    <InfoItem label="Cancelled at" value={formatDateTime(request.cancelledAt)} />
+                  )}
+                  {request.cancellationReason && (
+                    <div className="sm:col-span-2 lg:col-span-3">
+                      <InfoItem label="Customer cancellation reason" value={request.cancellationReason} />
+                    </div>
                   )}
                 </div>
               </article>
