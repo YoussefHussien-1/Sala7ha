@@ -83,7 +83,7 @@ The following functionality is currently present in the codebase:
 | Technician discovery | Browse available technicians |
 | Search filters | Filter by specialty and Egyptian governorate |
 | Technician details | View a technician's details |
-| Reviews and ratings | Customer rates the technician of a completed request; average rating and reviews appear on technician cards and details |
+| Reviews and ratings | Customer rates the technician of a completed request; average rating and reviews appear on technician cards and details, and on the technician's own profile and incoming requests |
 | Booking | Customer submits a request with description, address, and scheduled date/time |
 | Customer dashboard | Customer views their own service requests |
 | Technician dashboard | Technician views assigned incoming requests |
@@ -653,6 +653,7 @@ All paths below are current endpoints. Do not document a planned endpoint here u
 |---|---|---|---|
 | POST | `/api/reviews` | Customer | Review the technician of one of the signed-in customer's completed requests |
 | GET | `/api/reviews/mine` | Customer | List the signed-in customer's own reviews |
+| GET | `/api/reviews/received` | Technician | Get the signed-in technician's rating summary and all reviews they received |
 | GET | `/api/reviews/technician/:technicianId` | Authenticated | Get a technician's rating summary and most recent reviews |
 
 - **Submit:** body `{"serviceRequestId":"<request id>","rating":4,"comment":"Optional text"}`. Returns `201` with `review` (`id`, `serviceRequestId`, `technicianId`, `rating`, `comment`, `createdAt`).
@@ -661,6 +662,7 @@ All paths below are current endpoints. Do not document a planned endpoint here u
   - `404`: the request does not exist.
   - `409`: the request is not `COMPLETED` (the response includes `currentStatus`), or it was already reviewed.
 - **My reviews:** returns `{ success, count, reviews }`, newest first, in the same shape as a submitted review.
+- **Received reviews:** returns `{ success, averageRating, reviewCount, reviews }` for the signed-in technician's own profile. Every review is included, and each also has its `serviceRequestId` so the technician dashboard can show it on the matching request. Returns `404` if the account has no technician profile.
 - **Technician reviews:** returns `{ success, averageRating, reviewCount, reviews }`. `averageRating` is rounded to one decimal place and is `null` when there are no reviews. `reviews` holds the 50 most recent, each `{ id, rating, comment, createdAt, reviewerName }`; the average and count cover all reviews. `technicianId` is the technician's profile ID.
 
 Rules enforced by the backend:
@@ -668,7 +670,7 @@ Rules enforced by the backend:
 - Only the customer who owns a `COMPLETED` request can review it. The technician is taken from the request, never from the request body.
 - A unique database index on `serviceRequestId` allows one review per request, including two simultaneous submissions.
 - Reviewers are shown as first name and last initial, for example `Sara A.`. Customer IDs, emails, and phone numbers are never returned with reviews.
-- A missing or invalid token returns `401`. Technician accounts receive `403` when submitting or listing their own reviews.
+- A missing or invalid token returns `401`. Technician accounts receive `403` on the customer-only endpoints, and customer accounts receive `403` on `/api/reviews/received`.
 - Submitting is limited to 20 requests per 15 minutes per client; reading reviews to 100. Both return `429` when exceeded.
 
 ### Service requests
