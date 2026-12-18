@@ -43,7 +43,17 @@ test("reviews exposes submit, my reviews, and technician reviews routes", () => 
     .filter((layer) => layer.route)
     .map((layer) => `${Object.keys(layer.route.methods)[0].toUpperCase()} ${layer.route.path}`);
 
-  assert.deepEqual(routes, ["POST /", "GET /mine", "GET /technician/:technicianId"]);
+  assert.deepEqual(routes, ["POST /", "GET /mine", "GET /received", "GET /technician/:technicianId"]);
+});
+
+test("received reviews route rate limits, authenticates, then allows only technicians", async () => {
+  const handlers = handlersFor("get", "/received");
+
+  assert.equal(handlers.length, 4);
+  assert.equal(handlers[0], reviewReadRateLimiter);
+  assert.equal(handlers[1], protect);
+  assert.deepEqual(await runRoleCheck(handlers[2], "CUSTOMER"), { passed: false, statusCode: 403 });
+  assert.equal((await runRoleCheck(handlers[2], "TECHNICIAN")).passed, true);
 });
 
 test("customer review routes rate limit, authenticate, then allow only customers", async () => {

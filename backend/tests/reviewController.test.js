@@ -4,10 +4,12 @@ const mongoose = require("mongoose");
 
 const Review = require("../models/Review");
 const ServiceRequest = require("../models/ServiceRequest");
+const TechnicianProfile = require("../models/TechnicianProfile");
 const {
   createReview,
   getMyReviews,
   getTechnicianReviews,
+  getReceivedReviews,
   toReviewerName,
 } = require("../controllers/reviewController");
 
@@ -16,6 +18,7 @@ const originalMethods = {
   reviewFind: Review.find,
   reviewAggregate: Review.aggregate,
   requestFindById: ServiceRequest.findById,
+  profileFindOne: TechnicianProfile.findOne,
 };
 
 test.afterEach(() => {
@@ -23,6 +26,7 @@ test.afterEach(() => {
   Review.find = originalMethods.reviewFind;
   Review.aggregate = originalMethods.reviewAggregate;
   ServiceRequest.findById = originalMethods.requestFindById;
+  TechnicianProfile.findOne = originalMethods.profileFindOne;
 });
 
 function mockQuery(value) {
@@ -391,6 +395,74 @@ test("technician reviews reject an invalid technician ID", async () => {
   const response = await listForTechnician(customer(), "not-an-id");
 
   assert.equal(response.statusCode, 400);
+  assert.equal(calls.findFilters.length, 0);
+});
+
+// Maps technician user IDs to their profile, like TechnicianProfile.findOne({ userId }).
+function installTechnicianProfiles(entries) {
+  const profileByUser = new Map(entries.map(([user, profileId]) => [String(user._id), { _id: profileId }]));
+  const lookups = [];
+  TechnicianProfile.findOne = (filter) => {
+    lookups.push(filter);
+    return mockQuery(profileByUser.get(String(filter.userId)) || null);
+  };
+  return lookups;
+}
+
+const listReceived = async (user) => {
+  const response = createResponse();
+  await getReceivedReviews({ user, params: {}, query: {} }, response);
+  return response;
+};
+
+test("technicians see the reviews they received with the request each belongs to", async () => {
+  const technicianUser = { _id: newId(), role: "TECHNICIAN" };
+  const profileId = newId();
+  const otherProfileId = newId();
+  const sara = customer("Sara Ahmed");
+  const omar = customer("Omar Khaled");
+  const saraRequest = serviceRequest(sara, profileId);
+  const omarRequest = serviceRequest(omar, profileId);
+  const otherTechniciansRequest = serviceRequest(sara, otherProfileId);
+  installReviewStore({ requests: [saraRequest, omarRequest, otherTechniciansRequest], users: [sara, omar] });
+  const lookups = installTechnicianProfiles([[technicianUser, profileId]]);
+  await submit(sara, { serviceRequestId: String(saraRequest._id), rating: 5, comment: "Great" });
+  await submit(omar, { serviceRequestId: String(omarRequest._id), rating: 2 });
+  await submit(sara, { serviceRequestId: String(otherTechniciansRequest._id), rating: 1 });
+
+  const response = await listReceived(technicianUser);
+
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(lookups, [{ userId: technicianUser._id }]);
+  assert.equal(response.body.reviewCount, 2);
+  assert.equal(response.body.averageRating, 3.5);
+  assert.deepEqual(
+    response.body.reviews.map((review) => [String(review.serviceRequestId), review.reviewerName, review.rating]),
+    [[String(omarRequest._id), "Omar K.", 2], [String(saraRequest._id), "Sara A.", 5]]
+  );
+  assert.equal(response.body.reviews[0].customerId, undefined);
+});
+
+test("a technician with no reviews gets no average and an empty list", async () => {
+  const technicianUser = { _id: newId(), role: "TECHNICIAN" };
+  installReviewStore();
+  installTechnicianProfiles([[technicianUser, newId()]]);
+
+  const response = await listReceived(technicianUser);
+
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(
+    { averageRating: response.body.averageRating, reviewCount: response.body.reviewCount, reviews: response.body.reviews },
+    { averageRating: null, reviewCount: 0, reviews: [] }
+  );
+});
+
+test("received reviews require a technician profile and a technician account", async () => {
+  const { calls } = installReviewStore();
+  installTechnicianProfiles([]);
+
+  assert.equal((await listReceived({ _id: newId(), role: "TECHNICIAN" })).statusCode, 404);
+  assert.equal((await listReceived(customer())).statusCode, 403);
   assert.equal(calls.findFilters.length, 0);
 });
 
