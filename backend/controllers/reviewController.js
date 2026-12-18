@@ -2,12 +2,13 @@ const mongoose = require("mongoose");
 
 const Review = require("../models/Review");
 const ServiceRequest = require("../models/ServiceRequest");
+const TechnicianProfile = require("../models/TechnicianProfile");
 const {
   MIN_RATING,
   MAX_RATING,
   MAX_REVIEW_COMMENT_LENGTH,
 } = require("../constants/reviews");
-const { getRatingSummary } = require("../utils/technicianRatings");
+const { getRatingSummary, roundRating } = require("../utils/technicianRatings");
 
 // Reviews listed on a technician's page. The average and count cover all reviews.
 const MAX_LISTED_REVIEWS = 50;
@@ -217,9 +218,59 @@ const getTechnicianReviews = async (req, res) => {
   }
 };
 
+// The signed-in technician's rating summary and all reviews they received.
+// Each review includes its serviceRequestId so the technician dashboard can
+// show it on the matching request.
+const getReceivedReviews = async (req, res) => {
+  try {
+    if (!req.user || req.user.role !== "TECHNICIAN") {
+      return res.status(403).json({
+        success: false,
+        message: "Only technicians can view received reviews.",
+      });
+    }
+
+    const technicianProfile = await TechnicianProfile.findOne({
+      userId: req.user._id,
+    }).select("_id");
+
+    if (!technicianProfile) {
+      return res.status(404).json({
+        success: false,
+        message: "Technician profile not found.",
+      });
+    }
+
+    const reviews = await Review.find({ technicianId: technicianProfile._id })
+      .sort({ createdAt: -1, _id: -1 })
+      .populate({ path: "customerId", select: "name" })
+      .lean();
+
+    const reviewCount = reviews.length;
+    const ratingTotal = reviews.reduce((total, review) => total + review.rating, 0);
+
+    return res.status(200).json({
+      success: true,
+      averageRating: reviewCount ? roundRating(ratingTotal / reviewCount) : null,
+      reviewCount,
+      reviews: reviews.map((review) => ({
+        ...toPublicReview(review),
+        serviceRequestId: review.serviceRequestId,
+      })),
+    });
+  } catch (error) {
+    console.error("[REVIEWS][RECEIVED]", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load your reviews.",
+    });
+  }
+};
+
 module.exports = {
   createReview,
   getMyReviews,
   getTechnicianReviews,
+  getReceivedReviews,
   toReviewerName,
 };

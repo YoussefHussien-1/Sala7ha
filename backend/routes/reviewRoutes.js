@@ -5,6 +5,7 @@ const {
   createReview,
   getMyReviews,
   getTechnicianReviews,
+  getReceivedReviews,
 } = require("../controllers/reviewController");
 
 const {
@@ -31,6 +32,14 @@ router.get(
   protect,
   authorizeRoles("CUSTOMER"),
   getMyReviews
+);
+
+router.get(
+  "/received",
+  reviewReadRateLimiter,
+  protect,
+  authorizeRoles("TECHNICIAN"),
+  getReceivedReviews
 );
 
 // Any signed-in user can read reviews, like the technician details page.
