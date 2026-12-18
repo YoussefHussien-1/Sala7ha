@@ -1,22 +1,31 @@
 import { useEffect, useState } from "react";
 
 import StarRating from "./StarRating";
-import { getTechnicianReviews } from "../services/reviewService";
+import { getReceivedReviews, getTechnicianReviews } from "../services/reviewService";
 import { formatCreatedAt } from "../utils/requestFormatters";
 
-// Rating summary and customer reviews for one technician.
-export default function TechnicianReviews({ technicianId }) {
+// Rating summary and customer reviews for one technician: the technician with
+// `technicianId`, or with `received` the signed-in technician's own reviews.
+export default function TechnicianReviews({
+  technicianId,
+  received = false,
+  eyebrow = "Customer reviews",
+  title = "What customers say",
+  emptyText = "No reviews yet. Customers can rate this technician after a service request is completed.",
+  className = "mt-7 border-t border-line pt-6",
+}) {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState({ key: "", data: null, error: "" });
 
-  const requestKey = `${technicianId}|${attempt}`;
+  const requestKey = `${received ? "received" : technicianId}|${attempt}`;
   const loading = result.key !== requestKey;
   const { data, error } = loading ? { data: null, error: "" } : result;
 
   useEffect(() => {
     const controller = new AbortController();
+    const options = { signal: controller.signal };
 
-    getTechnicianReviews(technicianId, { signal: controller.signal })
+    (received ? getReceivedReviews(options) : getTechnicianReviews(technicianId, options))
       .then((reviews) => {
         if (!controller.signal.aborted) setResult({ key: requestKey, data: reviews, error: "" });
       })
@@ -30,16 +39,16 @@ export default function TechnicianReviews({ technicianId }) {
       });
 
     return () => controller.abort();
-  }, [technicianId, requestKey]);
+  }, [technicianId, received, requestKey]);
 
   const reviewCount = data?.reviewCount || 0;
 
   return (
-    <div id="reviews" className="mt-7 border-t border-line pt-6">
+    <div id="reviews" className={className}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-primary">Customer reviews</p>
-          <h2 className="mt-1 text-xl font-bold text-heading">What customers say</h2>
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary">{eyebrow}</p>
+          <h2 className="mt-1 text-xl font-bold text-heading">{title}</h2>
         </div>
 
         {reviewCount > 0 && (
@@ -70,7 +79,7 @@ export default function TechnicianReviews({ technicianId }) {
 
       {data && reviewCount === 0 && (
         <p className="mt-4 rounded-xl bg-page p-4 text-sm leading-6 text-secondary">
-          No reviews yet. Customers can rate this technician after a service request is completed.
+          {emptyText}
         </p>
       )}
 
