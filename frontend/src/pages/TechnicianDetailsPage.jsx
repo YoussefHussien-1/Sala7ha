@@ -6,6 +6,7 @@ import {
   getTechnicianDetails,
   createServiceRequest,
 } from "../services/serviceRequestService";
+import TechnicianReviews from "../components/TechnicianReviews";
 
 const getCurrentDateTime = () => {
   const now = new Date();
@@ -348,6 +349,8 @@ export default function TechnicianDetailsPage() {
                 <p className="mt-4 rounded-xl bg-page p-4 text-sm leading-6 text-secondary">No individual services have been listed. You can still describe the work you need in your request.</p>
               )}
             </div>
+
+            <TechnicianReviews technicianId={technician._id} />
           </section>
 
           {/* Booking Section - Customers Only */}
