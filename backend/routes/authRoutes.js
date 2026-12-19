@@ -3,11 +3,18 @@ const express = require("express");
 const router = express.Router();
 
 const {
+  updateCustomerAccount,
+} = require("../controllers/customerAccountController");
+
+const {
   registerUser,
   loginUser,
 } = require("../controllers/authController");
 
-const { protect } = require("../middleware/authMiddleware");
+const {
+  protect,
+  authorizeRoles,
+} = require("../middleware/authMiddleware");
 
 const {
   registerLimiter,
@@ -35,5 +42,13 @@ router.get("/me", protect, (req, res) => {
     user: req.user,
   });
 });
+
+// Update Current Customer Account
+router.put(
+  "/me",
+  protect,
+  authorizeRoles("CUSTOMER"),
+  updateCustomerAccount
+);
 
 module.exports = router;

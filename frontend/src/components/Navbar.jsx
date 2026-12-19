@@ -68,6 +68,12 @@ export default function Navbar() {
       My Requests
     </NavLink>
   )}
+ {/* Customer Account Settings */}
+  {isAuthenticated && user?.role === "CUSTOMER" && (
+  <NavLink to="/account/settings" className={linkClass}>
+    Account Settings
+  </NavLink>
+)}
 
   {/* Technician Dashboard */}
   {isAuthenticated && user?.role === "TECHNICIAN" && (
@@ -82,6 +88,37 @@ export default function Navbar() {
     </>
   )}
 </div>
+
+{/* Mobile Menu Button */}
+<button
+  type="button"
+  onClick={() => setMenuOpen((previous) => !previous)}
+  className="inline-flex items-center justify-center rounded-lg p-2 text-secondary hover:bg-page md:hidden"
+  aria-label={menuOpen ? "Close menu" : "Open menu"}
+  aria-expanded={menuOpen}
+>
+  {menuOpen ? (
+    <svg
+      className="h-6 w-6"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  ) : (
+    <svg
+      className="h-6 w-6"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
+      <path d="M4 6h16M4 12h16M4 18h16" />
+    </svg>
+  )}
+</button>
 
 
         {/* Authentication Section */}
@@ -153,6 +190,15 @@ export default function Navbar() {
               </NavLink>
             )}
 
+            {isAuthenticated && user?.role === "CUSTOMER" && (
+              <NavLink
+              to="/account/settings"
+              onClick={closeMenu}
+              className={mobileLinkClass}
+            >
+            Account Settings
+              </NavLink>
+            )}
             {isAuthenticated && user?.role === "TECHNICIAN" && (
               <>
                 <NavLink
