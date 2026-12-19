@@ -20,7 +20,6 @@ export default function Navbar() {
   return (
     <header className="sticky top-0 z-30 border-b border-[#F5E8DC] bg-white/95 backdrop-blur">
       <nav className="mx-auto flex min-h-[68px] max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 sm:px-6 lg:px-8">
-
         {/* Logo */}
         <Link
           to="/"
@@ -50,7 +49,6 @@ export default function Navbar() {
 
         {/* Navigation Links */}
         <div className="order-3 flex w-full items-center gap-5 overflow-x-auto pb-1 sm:order-2 sm:w-auto sm:pb-0">
-
           <NavLink to="/" end className={linkClass}>
             Home
           </NavLink>
@@ -85,17 +83,11 @@ export default function Navbar() {
           {/* Technician Links */}
           {isAuthenticated && user?.role === "TECHNICIAN" && (
             <>
-              <NavLink
-                to="/technician/requests"
-                className={linkClass}
-              >
+              <NavLink to="/technician/requests" className={linkClass}>
                 Incoming Requests
               </NavLink>
 
-              <NavLink
-                to="/technician/profile"
-                className={linkClass}
-              >
+              <NavLink to="/technician/profile" className={linkClass}>
                 My Profile
               </NavLink>
             </>
@@ -104,7 +96,6 @@ export default function Navbar() {
 
         {/* Authentication Section */}
         <div className="order-2 flex shrink-0 items-center gap-2 sm:order-3 sm:gap-3">
-
           {loading ? (
             <span className="text-sm text-secondary">
               Loading...
@@ -145,7 +136,6 @@ export default function Navbar() {
               </Link>
             </>
           )}
-
         </div>
       </nav>
     </header>

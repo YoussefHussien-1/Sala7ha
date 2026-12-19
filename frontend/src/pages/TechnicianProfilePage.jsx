@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import api from "../services/api";
 import { useAuth } from "../context/useAuth";
 import TechnicianServicesManager from "../components/TechnicianServicesManager";
+import TechnicianReviews from "../components/TechnicianReviews";
 
 const initialProfile = {
   name: "",
@@ -215,6 +216,17 @@ export default function TechnicianProfilePage() {
             </span>
           </div>
         </div>
+      </section>
+
+      {/* Rating and Reviews */}
+      <section className="card mb-6 p-6">
+        <TechnicianReviews
+          received
+          eyebrow="Customer feedback"
+          title="Your rating and reviews"
+          emptyText="No reviews yet. Customers can rate you after you complete their requests."
+          className=""
+        />
       </section>
 
       <TechnicianServicesManager

@@ -1,7 +1,9 @@
 const User = require("../models/User");
 const TechnicianProfile = require("../models/TechnicianProfile");
+const { withRatingSummaries } = require("../utils/technicianRatings");
 const { getSpecialtyPattern } = require("../constants/specialties");
 const { normalizeGovernorate } = require("../utils/registrationValidation");
+const { toTechnicianSummary } = require("../utils/technicianSummary");
 
 // List available technicians, optionally filtered by specialty and governorate.
 // This endpoint is public, so it never returns email or phone.
@@ -61,20 +63,7 @@ const searchTechnicians = async (req, res) => {
     const keywordPattern = query ? new RegExp(escapeRegex(query), "i") : null;
     let technicians = profiles
       .filter((profile) => profile.userId)
-      .map((profile) => {
-        const services = profile.services || [];
-        const servicePrices = services.map((service) => service.price).filter(Number.isFinite);
-        return {
-          id: profile._id,
-          name: profile.userId.name,
-          area: normalizeGovernorate(profile.userId.area) || profile.userId.area,
-          specialty: profile.specialty,
-          experienceYears: profile.experienceYears,
-          bio: profile.bio || "",
-          services,
-          startingPrice: servicePrices.length ? Math.min(...servicePrices) : null,
-        };
-      });
+      .map(toTechnicianSummary);
 
     if (keywordPattern) {
       technicians = technicians.filter((technician) =>
@@ -87,6 +76,9 @@ const searchTechnicians = async (req, res) => {
         )
       );
     }
+
+    // Added after filtering so only the listed technicians are aggregated.
+    technicians = await withRatingSummaries(technicians);
 
     technicians.sort((first, second) => {
       if (sort === "price") {
