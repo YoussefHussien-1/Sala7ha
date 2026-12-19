@@ -75,6 +75,19 @@ export default function Navbar() {
   </NavLink>
 )}
 
+{/* Customer Account Settings */}
+{isAuthenticated && user?.role === "CUSTOMER" && (
+  <NavLink to="/account/settings" className={linkClass}>
+    Account Settings
+  </NavLink>
+)}
+{/* Saved Service Addresses */}
+{isAuthenticated && user?.role === "CUSTOMER" && (
+  <NavLink to="/account/addresses" className={linkClass}>
+    Saved Addresses
+  </NavLink>
+)}
+
   {/* Technician Dashboard */}
   {isAuthenticated && user?.role === "TECHNICIAN" && (
     <>
@@ -179,6 +192,17 @@ export default function Navbar() {
                 Find Technicians
               </NavLink>
             )}
+
+{/* Customer Saved Addresses */}
+{isAuthenticated && user?.role === "CUSTOMER" && (
+  <NavLink
+    to="/account/addresses"
+    onClick={closeMenu}
+    className={mobileLinkClass}
+  >
+    Saved Addresses
+  </NavLink>
+)}
 
             {isAuthenticated && user?.role === "CUSTOMER" && (
               <NavLink

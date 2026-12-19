@@ -3,7 +3,7 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
-
+const savedAddressRoutes = require("./routes/savedAddressRoutes");
 const connectDB = require("./config/db");
 const healthRoutes = require("./routes/health");
 const authRoutes = require("./routes/authRoutes");
@@ -26,7 +26,7 @@ app.use("/api/technician", technicianRoutes);
 app.use("/api/technicians", technicianSearchRoutes);
 app.use("/api/technicians", technicianDetailsRoutes);
 app.use("/api/requests", serviceRequestRoutes);
-
+app.use("/api/saved-addresses", savedAddressRoutes);
 // Global error handler (e.g. malformed JSON body)
 app.use((err, _req, res, _next) => {
   if (err?.type === "entity.parse.failed") {
