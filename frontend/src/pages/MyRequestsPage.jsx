@@ -5,6 +5,7 @@ import RequestStatusBadge from "../components/RequestStatusBadge";
 import RequestStatusTracker from "../components/RequestStatusTracker";
 import { useAuth } from "../context/useAuth";
 import api from "../services/api";
+import useDashboardStatistics from "../hooks/useDashboardStatistics";
 import {
   formatCreatedAt,
   formatDateTime,
@@ -113,6 +114,23 @@ export default function MyRequestsPage() {
     );
   }, [requests]);
 
+  const { statistics, loading: statsLoading, error: statsError } =
+    useDashboardStatistics(
+      "CUSTOMER",
+      requests,
+      !authLoading && user?.role === "CUSTOMER"
+    );
+
+  const dashboardCounts = {
+    ALL: statistics?.total,
+    PENDING: statistics?.pending,
+    ACCEPTED: statistics?.accepted,
+    IN_PROGRESS: statistics?.inProgress,
+    COMPLETED: statistics?.completed,
+    REJECTED: statistics?.rejected,
+    CANCELLED: statistics?.cancelled,
+  };
+
   const visibleRequests = useMemo(() => {
     if (activeFilter === "ALL") return requests;
     return requests.filter((request) => request.status === activeFilter);
@@ -160,11 +178,17 @@ export default function MyRequestsPage() {
           <div key={filter.value} className="card p-4">
             <p className="text-sm text-secondary">{filter.label}</p>
             <p className="mt-2 text-2xl font-bold tabular-nums text-heading">
-              {counts[filter.value]}
+              {statsLoading ? "..." : dashboardCounts[filter.value] ?? "—"}
             </p>
           </div>
         ))}
       </div>
+
+      {statsError && (
+        <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          {statsError}
+        </div>
+      )}
 
       {error && (
         <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
