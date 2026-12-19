@@ -113,7 +113,7 @@ export default function LoginPage() {
               placeholder="Enter your email"
               autoComplete="email"
               required
-              className="w-full rounded-lg border border-line px-4 py-3 outline-none transition focus:border-primary"
+              className="input"
             />
 
           </div>
@@ -136,7 +136,7 @@ export default function LoginPage() {
               placeholder="Enter your password"
               autoComplete="current-password"
               required
-              className="w-full rounded-lg border border-line px-4 py-3 outline-none transition focus:border-primary"
+              className="input"
             />
 
           </div>

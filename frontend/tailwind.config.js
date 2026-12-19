@@ -8,18 +8,18 @@ export default {
   theme: {
     extend: {
       colors: {
-        page: "#F8FAFC",
+        page: "#FFF8F0",
         card: "#FFFFFF",
-        line: "#E2E8F0",
+        line: "#F1E5D8",
 
         primary: {
-          DEFAULT: "#2563EB",
-          hover: "#1D4ED8",
-          soft: "#EFF6FF",
+          DEFAULT: "#F97316",
+          hover: "#EA580C",
+          soft: "#FFEDD5",
         },
 
-        secondary: "#475569",
-        heading: "#0F172A",
+        secondary: "#4B5563",
+        heading: "#172033",
       },
 
       fontFamily: {

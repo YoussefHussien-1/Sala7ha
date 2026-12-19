@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import RequestStatusBadge from "../components/RequestStatusBadge";
 import { useAuth } from "../context/useAuth";
 import api from "../services/api";
+import { updateServiceRequestStatus } from "../services/serviceRequestService";
 import {
   formatCreatedAt,
+  formatDateTime,
   formatScheduledAt,
 } from "../utils/requestFormatters";
 
@@ -13,7 +15,10 @@ const FILTERS = [
   { value: "ALL", label: "All requests" },
   { value: "PENDING", label: "Pending" },
   { value: "ACCEPTED", label: "Accepted" },
+  { value: "IN_PROGRESS", label: "In progress" },
+  { value: "COMPLETED", label: "Completed" },
   { value: "REJECTED", label: "Rejected" },
+  { value: "CANCELLED", label: "Cancelled" },
 ];
 
 function InfoItem({ label, value }) {
@@ -38,9 +43,29 @@ export default function TechnicianRequestsPage() {
   const [requests, setRequests] = useState([]);
   const [activeFilter, setActiveFilter] = useState("ALL");
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [updatingId, setUpdatingId] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  const loadRequests = useCallback(async (showRefresh = false) => {
+    if (showRefresh) setRefreshing(true);
+    else setLoading(true);
+    setError("");
+
+    try {
+      const response = await api.get("/requests/technician");
+      setRequests(response.data.requests || []);
+    } catch (requestError) {
+      setError(
+        requestError.response?.data?.message ||
+          "Could not load your incoming requests. Please try again."
+      );
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (authLoading) return;
@@ -55,33 +80,31 @@ export default function TechnicianRequestsPage() {
       return;
     }
 
-    let cancelled = false;
+    let isActive = true;
 
-    const loadRequests = async () => {
-      setLoading(true);
-      setError("");
-
-      try {
-        const response = await api.get("/requests/technician");
-        if (!cancelled) {
+    api
+      .get("/requests/technician")
+      .then((response) => {
+        if (isActive) {
           setRequests(response.data.requests || []);
         }
-      } catch (requestError) {
-        if (!cancelled) {
+      })
+      .catch((requestError) => {
+        if (isActive) {
           setError(
             requestError.response?.data?.message ||
               "Could not load your incoming requests. Please try again."
           );
         }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-
-    loadRequests();
+      })
+      .finally(() => {
+        if (isActive) {
+          setLoading(false);
+        }
+      });
 
     return () => {
-      cancelled = true;
+      isActive = false;
     };
   }, [user, authLoading, navigate]);
 
@@ -94,7 +117,15 @@ export default function TechnicianRequestsPage() {
         }
         return result;
       },
-      { ALL: 0, PENDING: 0, ACCEPTED: 0, REJECTED: 0 }
+      {
+        ALL: 0,
+        PENDING: 0,
+        ACCEPTED: 0,
+        IN_PROGRESS: 0,
+        COMPLETED: 0,
+        REJECTED: 0,
+        CANCELLED: 0,
+      }
     );
   }, [requests]);
 
@@ -111,21 +142,21 @@ export default function TechnicianRequestsPage() {
     setSuccess("");
 
     try {
-      const response = await api.patch(`/requests/${requestId}/status`, {
-        status,
-      });
+      const response = await updateServiceRequestStatus(requestId, status);
 
       setRequests((currentRequests) =>
         currentRequests.map((request) =>
-          request._id === requestId ? response.data.request : request
+          request._id === requestId ? response.request : request
         )
       );
 
-      setSuccess(
-        status === "ACCEPTED"
-          ? "Request accepted successfully."
-          : "Request rejected successfully."
-      );
+      const successMessages = {
+        ACCEPTED: "Request accepted successfully.",
+        REJECTED: "Request rejected successfully.",
+        IN_PROGRESS: "You started this job.",
+        COMPLETED: "Request marked as completed.",
+      };
+      setSuccess(successMessages[status] || "Request updated successfully.");
     } catch (requestError) {
       setError(
         requestError.response?.data?.message ||
@@ -149,7 +180,7 @@ export default function TechnicianRequestsPage() {
   if (!user || user.role !== "TECHNICIAN") return null;
 
   return (
-    <section className="mx-auto max-w-6xl py-6 sm:py-10">
+    <section className="mx-auto max-w-7xl py-6 sm:py-10">
       <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-primary">
@@ -159,20 +190,21 @@ export default function TechnicianRequestsPage() {
             Incoming Requests
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-secondary">
-            Review service requests assigned to you and decide whether to accept or reject them.
+            Review assigned requests, accept suitable jobs, and update their progress through completion. Customer cancellations are shown here as well.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={() => window.location.reload()}
-          className="btn-secondary self-start sm:self-auto"
+          onClick={() => loadRequests(true)}
+          disabled={refreshing}
+          className="btn-secondary self-start disabled:cursor-not-allowed disabled:opacity-60 sm:self-auto"
         >
-          Refresh requests
+          {refreshing ? "Refreshing..." : "Refresh requests"}
         </button>
       </div>
 
-      <div className="mb-7 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mb-7 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-7">
         {FILTERS.map((filter) => (
           <div key={filter.value} className="card p-4">
             <p className="text-sm text-secondary">{filter.label}</p>
@@ -184,13 +216,13 @@ export default function TechnicianRequestsPage() {
       </div>
 
       {error && (
-        <div className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {error}
         </div>
       )}
 
       {success && (
-        <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">
+        <div role="status" className="mb-5 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700">
           {success}
         </div>
       )}
@@ -201,10 +233,11 @@ export default function TechnicianRequestsPage() {
             key={filter.value}
             type="button"
             onClick={() => setActiveFilter(filter.value)}
+            aria-pressed={activeFilter === filter.value}
             className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
               activeFilter === filter.value
                 ? "bg-primary text-white"
-                : "border border-line bg-white text-secondary hover:bg-slate-50"
+                : "border border-line bg-white text-secondary hover:bg-page"
             }`}
           >
             {filter.label}
@@ -216,7 +249,7 @@ export default function TechnicianRequestsPage() {
       {visibleRequests.length === 0 ? (
         <div className="card px-6 py-14 text-center">
           <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary-soft text-primary">
-            <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.7">
+            <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
               <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v13a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 18.5v-13Z" />
               <path d="M8 8h8M8 12h8M8 16h4" />
             </svg>
@@ -224,7 +257,7 @@ export default function TechnicianRequestsPage() {
           <h2 className="mt-5 text-lg font-bold text-heading">
             {activeFilter === "ALL"
               ? "No incoming requests yet"
-              : `No ${activeFilter.toLowerCase()} requests`}
+              : `No ${activeFilter.toLowerCase().replace("_", " ")} requests`}
           </h2>
           <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-secondary">
             {activeFilter === "ALL"
@@ -237,6 +270,8 @@ export default function TechnicianRequestsPage() {
           {visibleRequests.map((request) => {
             const customer = request.customerId || {};
             const isPending = request.status === "PENDING";
+            const isAccepted = request.status === "ACCEPTED";
+            const isInProgress = request.status === "IN_PROGRESS";
             const isUpdating = updatingId === request._id;
 
             return (
@@ -245,7 +280,7 @@ export default function TechnicianRequestsPage() {
                   <div className="min-w-0">
                     <div className="mb-2 flex flex-wrap items-center gap-3">
                       <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                        Request #{request._id.slice(-6).toUpperCase()}
+                        Request #{String(request._id).slice(-6).toUpperCase()}
                       </span>
                       <RequestStatusBadge status={request.status} />
                     </div>
@@ -263,7 +298,7 @@ export default function TechnicianRequestsPage() {
                         type="button"
                         onClick={() => handleStatusUpdate(request._id, "ACCEPTED")}
                         disabled={Boolean(updatingId)}
-                        className="inline-flex items-center justify-center rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="btn-primary disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {isUpdating ? "Saving..." : "Accept request"}
                       </button>
@@ -276,6 +311,24 @@ export default function TechnicianRequestsPage() {
                         {isUpdating ? "Saving..." : "Reject"}
                       </button>
                     </div>
+                  ) : isAccepted ? (
+                    <button
+                      type="button"
+                      onClick={() => handleStatusUpdate(request._id, "IN_PROGRESS")}
+                      disabled={Boolean(updatingId)}
+                      className="btn-primary shrink-0 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {isUpdating ? "Saving..." : "Start job"}
+                    </button>
+                  ) : isInProgress ? (
+                    <button
+                      type="button"
+                      onClick={() => handleStatusUpdate(request._id, "COMPLETED")}
+                      disabled={Boolean(updatingId)}
+                      className="btn-primary shrink-0 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {isUpdating ? "Saving..." : "Mark completed"}
+                    </button>
                   ) : null}
                 </div>
 
@@ -294,6 +347,20 @@ export default function TechnicianRequestsPage() {
                       {request.description}
                     </p>
                   </div>
+                  {request.startedAt && (
+                    <InfoItem label="Work started" value={formatDateTime(request.startedAt)} />
+                  )}
+                  {request.completedAt && (
+                    <InfoItem label="Completed at" value={formatDateTime(request.completedAt)} />
+                  )}
+                  {request.cancelledAt && (
+                    <InfoItem label="Cancelled at" value={formatDateTime(request.cancelledAt)} />
+                  )}
+                  {request.cancellationReason && (
+                    <div className="sm:col-span-2 lg:col-span-3">
+                      <InfoItem label="Customer cancellation reason" value={request.cancellationReason} />
+                    </div>
+                  )}
                 </div>
               </article>
             );

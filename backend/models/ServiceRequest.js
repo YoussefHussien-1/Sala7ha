@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { SERVICE_REQUEST_STATUSES } = require("../utils/serviceRequestLifecycle");
 
 const serviceRequestSchema = new mongoose.Schema({
   customerId: {
@@ -37,17 +38,26 @@ const serviceRequestSchema = new mongoose.Schema({
 
   status: {
     type: String,
-    enum: ["PENDING", "ACCEPTED", "REJECTED"],
+    enum: SERVICE_REQUEST_STATUSES,
     default: "PENDING",
   },
 
+  // Lifecycle timestamps are set by the backend when a transition succeeds.
+  acceptedAt: { type: Date, default: null },
+  rejectedAt: { type: Date, default: null },
+  startedAt: { type: Date, default: null },
+  completedAt: { type: Date, default: null },
+  cancelledAt: { type: Date, default: null },
+  cancellationReason: {
+    type: String,
+    trim: true,
+    maxlength: 500,
+    default: null,
+  },
   createdAt: {
     type: Date,
     default: Date.now,
   },
 });
 
-module.exports = mongoose.model(
-  "ServiceRequest",
-  serviceRequestSchema
-);
+module.exports = mongoose.model("ServiceRequest", serviceRequestSchema);
