@@ -1,4 +1,5 @@
 const express = require("express");
+const rateLimit = require("express-rate-limit");
 const router = express.Router();
 
 const {
@@ -11,8 +12,18 @@ const {
   authorizeRoles,
 } = require("../middleware/authMiddleware");
 
+const dashboardRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 100, // limit each IP to 100 requests per windowMs
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 // Require authentication for all dashboard routes
 router.use(protect);
+
+// Apply rate limiting to all dashboard routes
+router.use(dashboardRateLimiter);
 
 // Customer statistics
 router.get(
