@@ -95,6 +95,11 @@ export function AuthProvider({ children }) {
     return response.data.user;
   }, [saveAuth]);
 
+// Update user data in the Auth Context
+const updateUser = useCallback((updatedUser) => {
+  setUser(updatedUser);
+}, []);
+
   // Logout
   const logout = useCallback(() => {
     localStorage.removeItem("token");
@@ -108,9 +113,10 @@ export function AuthProvider({ children }) {
       isAuthenticated: Boolean(user),
       login,
       register,
+      updateUser,
       logout,
     }),
-    [user, loading, login, register, logout]
+    [user, loading, updateUser, login, register, logout]
   );
 
   return (
