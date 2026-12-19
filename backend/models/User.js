@@ -4,6 +4,47 @@ const {
 
 const mongoose = require("mongoose");
 
+// Saved Service Address Schema
+const savedAddressSchema = new mongoose.Schema({
+  label: {
+    type: String,
+    required: true,
+    trim: true,
+    minlength: 2,
+    maxlength: 30,
+  },
+
+  addressLine: {
+    type: String,
+    required: true,
+    trim: true,
+    minlength: 5,
+    maxlength: 250,
+  },
+
+  governorate: {
+    type: String,
+    required: true,
+    trim: true,
+    enum: {
+      values: EGYPT_GOVERNORATES.map((item) => item.value),
+      message: "Invalid Egyptian governorate",
+    },
+  },
+
+  landmark: {
+    type: String,
+    trim: true,
+    maxlength: 100,
+    default: "",
+  },
+
+  isDefault: {
+    type: Boolean,
+    default: false,
+  },
+});
+
 const userSchema = new mongoose.Schema(
   {
     name: {
@@ -49,6 +90,12 @@ const userSchema = new mongoose.Schema(
     message: "Invalid Egyptian governorate",
   },
 },
+
+savedAddresses: {
+  type: [savedAddressSchema],
+  default: [],
+},
+
     createdAt: {
       type: Date,
       default: Date.now,

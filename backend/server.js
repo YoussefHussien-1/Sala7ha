@@ -10,6 +10,7 @@ const technicianRoutes = require("./routes/technicianRoutes");
 const serviceRequestRoutes = require("./routes/serviceRequestRoutes");
 const technicianSearchRoutes = require("./routes/technicianSearchRoutes");
 const technicianDetailsRoutes = require("./routes/technicianDetailsRoutes");
+const savedAddressRoutes = require("./routes/savedAddressRoutes");
 
 const app = express();
 
@@ -24,16 +25,38 @@ app.use("/api/technician", technicianRoutes);
 app.use("/api/technicians", technicianSearchRoutes);
 app.use("/api/technicians", technicianDetailsRoutes);
 app.use("/api/requests", serviceRequestRoutes);
+app.use("/api/saved-addresses", savedAddressRoutes);
+
+// Global error handler
+app.use((err, _req, res, _next) => {
+  if (err?.type === "entity.parse.failed") {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid JSON payload.",
+    });
+  }
+
+  console.error("[SERVER ERROR]", err);
+
+  return res.status(err?.status || 500).json({
+    success: false,
+    message: err?.message || "Internal server error.",
+  });
+});
 
 // Server Configuration
 const PORT = process.env.PORT || 5001;
 
 const startServer = async () => {
   try {
-    // Fail fast with a clear message if .env is incomplete
-    const missing = ["MONGO_URI", "JWT_SECRET"].filter((key) => !process.env[key]);
+    const missing = ["MONGO_URI", "JWT_SECRET"].filter(
+      (key) => !process.env[key]
+    );
+
     if (missing.length) {
-      throw new Error(`Missing ${missing.join(", ")} in backend/.env (see backend/.env.example)`);
+      throw new Error(
+        `Missing ${missing.join(", ")} in backend/.env (see backend/.env.example)`
+      );
     }
 
     await connectDB();

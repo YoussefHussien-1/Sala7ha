@@ -75,6 +75,10 @@ export default function Navbar() {
               <NavLink to="/account/settings" className={linkClass}>
                 Account Settings
               </NavLink>
+
+              <NavLink to="/account/addresses" className={linkClass}>
+                Saved Addresses
+              </NavLink>
             </>
           )}
 
