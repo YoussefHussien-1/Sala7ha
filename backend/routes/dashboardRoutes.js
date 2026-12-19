@@ -19,11 +19,11 @@ const dashboardRateLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// Apply rate limiting to all dashboard routes (before auth to protect auth/DB work)
+router.use(dashboardRateLimiter);
+
 // Require authentication for all dashboard routes
 router.use(protect);
-
-// Apply rate limiting to all dashboard routes
-router.use(dashboardRateLimiter);
 
 // Customer statistics
 router.get(
