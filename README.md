@@ -717,6 +717,66 @@ When a feature changes an API, update this section in the same PR. Include the m
 
 ---
 
+### Notifications API
+
+All notification endpoints require a valid JWT and are available to CUSTOMER and TECHNICIAN roles.
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | /api/notifications | List the current user's notifications, newest first |
+| GET | /api/notifications/unread-count | Get the current user's unread notification count |
+| PATCH | /api/notifications/:id/read | Mark an owned notification as read |
+
+#### Notification events
+
+| Event | Customer | Technician |
+| --- | --- | --- |
+| NEW_REQUEST | No | Yes |
+| ACCEPTED | Yes | No |
+| REJECTED | Yes | No |
+| IN_PROGRESS | Yes | Yes |
+| COMPLETED | Yes | Yes |
+| CANCELLED | No | Yes |
+
+#### Security and behavior
+
+- Notifications are stored in MongoDB.
+- Recipients are identified by their User ID, not their TechnicianProfile ID.
+- Users can only access and update their own notifications.
+- New notifications are unread by default.
+- A unique compound index on recipientId, requestId, and eventType prevents duplicate events.
+- Duplicate events preserve the existing notification's read state.
+- Legacy notifications without eventType remain supported.
+- Failed request transitions do not generate notifications.
+- Notification delivery is best-effort: a notification failure does not roll back a successful service request operation.
+- Rate limiting allows 300 requests per client IP every 15 minutes and runs before authentication.
+- Rate limit counters are stored in server memory.
+- Real-time WebSockets are not required.
+
+#### HTTP status codes
+
+| Code | Meaning |
+| --- | --- |
+| 200 | Successful operation |
+| 400 | Invalid notification ID |
+| 401 | Authentication required |
+| 403 | Unsupported user role |
+| 404 | Notification not found or not owned by the user |
+| 429 | Rate limit exceeded |
+| 500 | Internal server error |
+
+#### Testing
+
+From the backend directory, run:
+
+```bash
+node --test tests/notificationController.test.js tests/notificationService.test.js tests/notificationRoutes.test.js tests/serviceRequestController.test.js
+```
+
+Coverage includes notification events, recipient ownership, read/unread behavior, authentication, authorization, duplicate prevention, rate limiting, and failed request transitions.
+
+---
+
 ## 10. Vibe Coding Guide
 
 AI coding tools may help the team understand the code, plan changes, write code, and debug. **The developer who owns the feature remains responsible for understanding, testing, and explaining every change.** AI-generated code must not be merged without review.
