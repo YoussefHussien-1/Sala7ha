@@ -16,32 +16,52 @@ concurrency:
 
 jobs:
   deploy-backend:
-    name: Deploy backend to Render
+    name: Deploy backend to Vercel
     runs-on: ubuntu-latest
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     steps:
-      - name: Validate Render configuration
-        env:
-          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
-          RENDER_SERVICE_URL: ${{ secrets.RENDER_SERVICE_URL }}
-        run: |
-          if [ -z "$RENDER_DEPLOY_HOOK" ] || [ -z "$RENDER_SERVICE_URL" ]; then
-            echo "::error::Add RENDER_DEPLOY_HOOK and RENDER_SERVICE_URL repository secrets before deploying."
-            exit 1
-          fi
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
 
-      - name: Trigger Render deployment
+      - name: Validate backend Vercel configuration
         env:
-          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_BACKEND_PROJECT_ID: ${{ secrets.VERCEL_BACKEND_PROJECT_ID }}
+          VERCEL_BACKEND_URL: ${{ secrets.VERCEL_BACKEND_URL }}
         run: |
-          curl --fail --show-error --silent --request POST "$RENDER_DEPLOY_HOOK"
+          missing=0
+          for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_BACKEND_PROJECT_ID VERCEL_BACKEND_URL; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing required repository secret: $name"
+              missing=1
+            fi
+          done
+          exit "$missing"
 
-      - name: Wait for backend health check
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Deploy backend to Vercel
+        working-directory: backend
         env:
-          RENDER_SERVICE_URL: ${{ secrets.RENDER_SERVICE_URL }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_BACKEND_PROJECT_ID }}
+        run: |
+          npm install --global vercel@latest
+          vercel deploy --prod --yes
+
+      - name: Verify backend health
+        env:
+          VERCEL_BACKEND_URL: ${{ secrets.VERCEL_BACKEND_URL }}
         run: |
           for attempt in $(seq 1 30); do
-            if curl --fail --silent "$RENDER_SERVICE_URL/api/health"; then
+            if curl --fail --show-error --silent "$VERCEL_BACKEND_URL/api/health"; then
               echo "Backend health check passed."
               exit 0
             fi
@@ -63,7 +83,7 @@ jobs:
         with:
           ref: main
 
-      - name: Validate Vercel configuration
+      - name: Validate frontend Vercel configuration
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
@@ -84,15 +104,15 @@ jobs:
         with:
           node-version: 22
 
-      - name: Deploy to Vercel
+      - name: Deploy frontend to Vercel
         working-directory: frontend
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
-          npm install --global vercel
-          vercel deploy --prod --yes --token "$VERCEL_TOKEN"
+          npm install --global vercel@latest
+          vercel deploy --prod --yes
 
       - name: Verify live frontend
         env:
