@@ -15,11 +15,16 @@ const {
   authorizeRoles,
 } = require("../middleware/authMiddleware");
 
+const {
+  registerRateLimiter,
+  loginRateLimiter,
+} = require("../middleware/authRateLimiter");
+
 // Register
-router.post("/register", registerUser);
+router.post("/register", registerRateLimiter, registerUser);
 
 // Login
-router.post("/login", loginUser);
+router.post("/login", loginRateLimiter, loginUser);
 
 // Get Current User
 router.get("/me", protect, (req, res) => {
