@@ -9,8 +9,10 @@ const authRoutes = require("./routes/authRoutes");
 const technicianRoutes = require("./routes/technicianRoutes");
 const serviceRequestRoutes = require("./routes/serviceRequestRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
+const reviewRoutes = require("./routes/reviewRoutes");
 const technicianSearchRoutes = require("./routes/technicianSearchRoutes");
 const technicianDetailsRoutes = require("./routes/technicianDetailsRoutes");
+const favoriteRoutes = require("./routes/favoriteRoutes");
 
 const app = express();
 
@@ -24,8 +26,10 @@ app.use("/api/auth", authRoutes);
 app.use("/api/technician", technicianRoutes);
 app.use("/api/technicians", technicianSearchRoutes);
 app.use("/api/technicians", technicianDetailsRoutes);
+app.use("/api/reviews", reviewRoutes);
 app.use("/api/requests", serviceRequestRoutes);
 app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/favorites", favoriteRoutes);
 
 // Server Configuration
 const PORT = process.env.PORT || 5001;

@@ -17,3 +17,9 @@ export const updateServiceRequestStatus = async (requestId, status) => {
   const response = await api.patch(`/requests/${requestId}/status`, { status });
   return response.data;
 };
+
+// Cancel a request owned by the signed-in customer before work begins.
+export const cancelServiceRequest = async (requestId, reason = "") => {
+  const response = await api.patch(`/requests/${requestId}/cancel`, { reason });
+  return response.data;
+};
