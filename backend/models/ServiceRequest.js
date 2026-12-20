@@ -47,6 +47,13 @@ const serviceRequestSchema = new mongoose.Schema({
   rejectedAt: { type: Date, default: null },
   startedAt: { type: Date, default: null },
   completedAt: { type: Date, default: null },
+  cancelledAt: { type: Date, default: null },
+  cancellationReason: {
+    type: String,
+    trim: true,
+    maxlength: 500,
+    default: null,
+  },
   createdAt: {
     type: Date,
     default: Date.now,

@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
+import FavoriteButton from "../components/FavoriteButton";
 
 import {
   getTechnicianDetails,
   createServiceRequest,
 } from "../services/serviceRequestService";
+import TechnicianReviews from "../components/TechnicianReviews";
 
 const getCurrentDateTime = () => {
   const now = new Date();
@@ -33,6 +35,7 @@ export default function TechnicianDetailsPage() {
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [favoriteError, setFavoriteError] = useState("");
 
   const isCustomer = user?.role === "CUSTOMER";
 
@@ -51,6 +54,7 @@ export default function TechnicianDetailsPage() {
       setLoading(true);
       setError("");
       setSuccess("");
+      setFavoriteError("");
       setTechnician(null);
       setFormData(initialForm);
       setSelectedServiceId("");
@@ -226,13 +230,13 @@ export default function TechnicianDetailsPage() {
           <section className="card p-6">
 
             {/* Profile Header */}
-            <div className="mb-6 flex items-center gap-4">
+            <div className="mb-6 flex flex-wrap items-center gap-4">
 
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary-soft text-2xl font-bold text-primary">
                 {technician.userId?.name?.charAt(0) || "T"}
               </div>
 
-              <div>
+              <div className="min-w-0 flex-1">
                 <h2 className="text-xl font-bold text-heading">
                   {technician.userId?.name}
                 </h2>
@@ -242,7 +246,20 @@ export default function TechnicianDetailsPage() {
                 </p>
               </div>
 
+              <FavoriteButton
+                technicianId={technician._id}
+                technicianName={technician.userId?.name}
+                showLabel
+                onError={setFavoriteError}
+              />
+
             </div>
+
+            {favoriteError && (
+              <div role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                {favoriteError}
+              </div>
+            )}
 
             {/* Availability Status */}
             <div className="mb-6">
@@ -348,6 +365,8 @@ export default function TechnicianDetailsPage() {
                 <p className="mt-4 rounded-xl bg-page p-4 text-sm leading-6 text-secondary">No individual services have been listed. You can still describe the work you need in your request.</p>
               )}
             </div>
+
+            <TechnicianReviews technicianId={technician._id} />
           </section>
 
           {/* Booking Section - Customers Only */}

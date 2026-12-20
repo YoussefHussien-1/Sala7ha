@@ -8,6 +8,7 @@ const Notification = require("../models/Notification");
 const {
   updateRequestStatus,
   createServiceRequest,
+  cancelServiceRequest,
 } = require("../controllers/serviceRequestController");
 
 const originalMethods = {
@@ -348,4 +349,185 @@ test("notifies technician when a customer creates a request", async () => {
   assert.equal(notifications[0].requestId, requestId);
   assert.equal(notifications[0].title, "New Service Request");
   assert.equal(notifications[0].isRead, false);
+});
+
+test("customer can cancel an owned PENDING or ACCEPTED request with an optional reason", async () => {
+  for (const currentStatus of ["PENDING", "ACCEPTED"]) {
+    const requestId = new mongoose.Types.ObjectId();
+    const customerId = new mongoose.Types.ObjectId();
+    const updatedRequest = { _id: requestId, status: "CANCELLED" };
+    let capturedFilter;
+    let capturedUpdate;
+    let capturedOptions;
+
+    ServiceRequest.findOneAndUpdate = (filter, update, options) => {
+      assert.ok(filter.status.$in.includes(currentStatus));
+      capturedFilter = filter;
+      capturedUpdate = update;
+      capturedOptions = options;
+      return mockQuery(updatedRequest);
+    };
+
+    const response = createResponse();
+    await cancelServiceRequest(
+      {
+        params: { id: String(requestId) },
+        body: { reason: "  Plans changed.  " },
+        user: { _id: customerId, role: "CUSTOMER" },
+      },
+      response
+    );
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.request, updatedRequest);
+    assert.equal(capturedFilter._id, String(requestId));
+    assert.equal(capturedFilter.customerId, customerId);
+    assert.deepEqual(capturedFilter.status.$in, ["PENDING", "ACCEPTED"]);
+    assert.equal(capturedUpdate.$set.status, "CANCELLED");
+    assert.equal(capturedUpdate.$set.cancellationReason, "Plans changed.");
+    assert.ok(capturedUpdate.$set.cancelledAt instanceof Date);
+    assert.deepEqual(capturedOptions, { new: true, runValidators: true });
+  }
+});
+
+test("customer can cancel without supplying a reason", async () => {
+  const requestId = new mongoose.Types.ObjectId();
+  const customerId = new mongoose.Types.ObjectId();
+  let capturedUpdate;
+
+  ServiceRequest.findOneAndUpdate = (_filter, update) => {
+    capturedUpdate = update;
+    return mockQuery({ _id: requestId, status: "CANCELLED" });
+  };
+
+  const response = createResponse();
+  await cancelServiceRequest(
+    {
+      params: { id: String(requestId) },
+      body: {},
+      user: { _id: customerId, role: "CUSTOMER" },
+    },
+    response
+  );
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(capturedUpdate.$set.cancellationReason, null);
+});
+
+test("customer cancellation rejects requests after work starts or in terminal states", async () => {
+  for (const status of ["IN_PROGRESS", "COMPLETED", "REJECTED", "CANCELLED"]) {
+    const requestId = new mongoose.Types.ObjectId();
+    const customerId = new mongoose.Types.ObjectId();
+    let attemptedUpdate = false;
+
+    ServiceRequest.findOneAndUpdate = () => {
+      attemptedUpdate = true;
+      return mockQuery(null);
+    };
+    ServiceRequest.findById = () => mockQuery({
+      customerId,
+      status,
+    });
+
+    const response = createResponse();
+    await cancelServiceRequest(
+      {
+        params: { id: String(requestId) },
+        body: {},
+        user: { _id: customerId, role: "CUSTOMER" },
+      },
+      response
+    );
+
+    assert.equal(attemptedUpdate, true);
+    assert.equal(response.statusCode, 409, `Expected ${status} to be rejected`);
+    assert.equal(response.body.currentStatus, status);
+  }
+});
+
+test("customer cannot cancel another customer's request", async () => {
+  const requestId = new mongoose.Types.ObjectId();
+  const customerId = new mongoose.Types.ObjectId();
+  const ownerId = new mongoose.Types.ObjectId();
+
+  ServiceRequest.findOneAndUpdate = () => mockQuery(null);
+  ServiceRequest.findById = () => mockQuery({
+    customerId: ownerId,
+    status: "PENDING",
+  });
+
+  const response = createResponse();
+  await cancelServiceRequest(
+    {
+      params: { id: String(requestId) },
+      body: {},
+      user: { _id: customerId, role: "CUSTOMER" },
+    },
+    response
+  );
+
+  assert.equal(response.statusCode, 403);
+});
+
+test("technician cannot cancel a customer request", async () => {
+  const response = createResponse();
+  await cancelServiceRequest(
+    {
+      params: { id: String(new mongoose.Types.ObjectId()) },
+      body: {},
+      user: { _id: new mongoose.Types.ObjectId(), role: "TECHNICIAN" },
+    },
+    response
+  );
+
+  assert.equal(response.statusCode, 403);
+});
+
+test("customer cancellation rejects invalid request IDs", async () => {
+  const response = createResponse();
+  await cancelServiceRequest(
+    {
+      params: { id: "not-an-object-id" },
+      body: {},
+      user: { _id: new mongoose.Types.ObjectId(), role: "CUSTOMER" },
+    },
+    response
+  );
+
+  assert.equal(response.statusCode, 400);
+});
+
+test("customer cancellation validates the optional reason", async () => {
+  const customerId = new mongoose.Types.ObjectId();
+  const requestId = new mongoose.Types.ObjectId();
+
+  for (const reason of [42, "x".repeat(501)]) {
+    const response = createResponse();
+    await cancelServiceRequest(
+      {
+        params: { id: String(requestId) },
+        body: { reason },
+        user: { _id: customerId, role: "CUSTOMER" },
+      },
+      response
+    );
+    assert.equal(response.statusCode, 400);
+  }
+});
+
+test("customer cancellation returns not found for a missing request", async () => {
+  ServiceRequest.findOneAndUpdate = () => mockQuery(null);
+  ServiceRequest.findById = () => mockQuery(null);
+
+  const response = createResponse();
+  await cancelServiceRequest(
+    {
+      params: { id: String(new mongoose.Types.ObjectId()) },
+      body: {},
+      user: { _id: new mongoose.Types.ObjectId(), role: "CUSTOMER" },
+    },
+    response
+  );
+
+  assert.equal(response.statusCode, 404);
 });

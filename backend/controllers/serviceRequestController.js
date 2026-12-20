@@ -9,6 +9,9 @@ const {
   getTechnicianTransition,
 } = require("../utils/serviceRequestLifecycle");
 
+const CANCELLABLE_STATUSES = ["PENDING", "ACCEPTED"];
+const MAX_CANCELLATION_REASON_LENGTH = 500;
+
 // Return all requests created by the currently authenticated customer.
 const getCustomerRequests = async (req, res) => {
   try {
@@ -219,6 +222,113 @@ try {
   }
 };
 
+// A customer may cancel only their own request while it is PENDING or ACCEPTED.
+// The owner and current status are re-checked atomically in the update filter.
+const cancelServiceRequest = async (req, res) => {
+  try {
+    if (!req.user || req.user.role !== "CUSTOMER") {
+      return res.status(403).json({
+        success: false,
+        message: "Only customers can cancel service requests.",
+      });
+    }
+
+    const requestId = req.params.id;
+    if (!mongoose.isValidObjectId(requestId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid service request ID.",
+      });
+    }
+
+    const body = req.body || {};
+    if (
+      body.reason !== undefined &&
+      body.reason !== null &&
+      typeof body.reason !== "string"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Cancellation reason must be a text value.",
+      });
+    }
+
+    const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+    if (reason.length > MAX_CANCELLATION_REASON_LENGTH) {
+      return res.status(400).json({
+        success: false,
+        message: `Cancellation reason must be ${MAX_CANCELLATION_REASON_LENGTH} characters or fewer.`,
+      });
+    }
+
+    const updatedRequest = await ServiceRequest.findOneAndUpdate(
+      {
+        _id: requestId,
+        customerId: req.user._id,
+        status: { $in: CANCELLABLE_STATUSES },
+      },
+      {
+        $set: {
+          status: "CANCELLED",
+          cancelledAt: new Date(),
+          cancellationReason: reason || null,
+        },
+      },
+      {
+        new: true,
+        runValidators: true,
+      }
+    ).populate({
+      path: "technicianId",
+      select: "userId specialty experienceYears",
+      populate: {
+        path: "userId",
+        select: "name email phone area",
+      },
+    });
+
+    if (updatedRequest) {
+      return res.status(200).json({
+        success: true,
+        message: "Service request cancelled successfully.",
+        request: updatedRequest,
+      });
+    }
+
+    // Resolve the failed atomic update to return a useful error without
+    // revealing details about a request owned by a different customer.
+    const existingRequest = await ServiceRequest.findById(requestId).select(
+      "customerId status"
+    );
+
+    if (!existingRequest) {
+      return res.status(404).json({
+        success: false,
+        message: "Service request not found.",
+      });
+    }
+
+    if (String(existingRequest.customerId) !== String(req.user._id)) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not allowed to cancel this service request.",
+      });
+    }
+
+    return res.status(409).json({
+      success: false,
+      message: `This request cannot be cancelled while its status is ${existingRequest.status}. Cancellation is allowed only before work starts.`,
+      currentStatus: existingRequest.status,
+    });
+  } catch (error) {
+    console.error("[SERVICE_REQUESTS][CANCEL]", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to cancel the service request.",
+    });
+  }
+};
+
 const createServiceRequest = async (req, res) => {
   try {
     // Check authentication
@@ -364,5 +474,6 @@ module.exports = {
   getCustomerRequests,
   getTechnicianRequests,
   updateRequestStatus,
+  cancelServiceRequest,
   createServiceRequest,
 };

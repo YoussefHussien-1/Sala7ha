@@ -3,8 +3,13 @@ import { useNavigate } from "react-router-dom";
 
 import RequestStatusBadge from "../components/RequestStatusBadge";
 import RequestStatusTracker from "../components/RequestStatusTracker";
+import ReviewForm from "../components/ReviewForm";
+import StarRating from "../components/StarRating";
 import { useAuth } from "../context/useAuth";
 import api from "../services/api";
+import useDashboardStatistics from "../hooks/useDashboardStatistics";
+import { getMyReviews } from "../services/reviewService";
+import { cancelServiceRequest } from "../services/serviceRequestService";
 import {
   formatCreatedAt,
   formatDateTime,
@@ -21,7 +26,6 @@ const FILTERS = [
   { value: "CANCELLED", label: "Cancelled" },
 ];
 
-
 export default function MyRequestsPage() {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
@@ -31,15 +35,27 @@ export default function MyRequestsPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [cancelDialogId, setCancelDialogId] = useState("");
+  const [cancellationReason, setCancellationReason] = useState("");
+  const [cancellingId, setCancellingId] = useState("");
+  // null means the reviews could not be loaded; requests still show.
+  const [myReviews, setMyReviews] = useState([]);
+  const [reviewFormId, setReviewFormId] = useState("");
 
   const loadRequests = useCallback(async (showRefresh = false) => {
     if (showRefresh) setRefreshing(true);
     else setLoading(true);
     setError("");
+    setSuccess("");
 
     try {
-      const response = await api.get("/requests/customer");
+      const [response, reviews] = await Promise.all([
+        api.get("/requests/customer"),
+        getMyReviews().catch(() => null),
+      ]);
       setRequests(response.data.requests || []);
+      setMyReviews(reviews);
     } catch (requestError) {
       setError(
         requestError.response?.data?.message ||
@@ -66,11 +82,14 @@ export default function MyRequestsPage() {
 
     let isActive = true;
 
-    api
-      .get("/requests/customer")
-      .then((response) => {
+    Promise.all([
+      api.get("/requests/customer"),
+      getMyReviews().catch(() => null),
+    ])
+      .then(([response, reviews]) => {
         if (isActive) {
           setRequests(response.data.requests || []);
+          setMyReviews(reviews);
         }
       })
       .catch((requestError) => {
@@ -113,10 +132,90 @@ export default function MyRequestsPage() {
     );
   }, [requests]);
 
+  const { statistics, loading: statsLoading, error: statsError } =
+    useDashboardStatistics(
+      "CUSTOMER",
+      requests,
+      !authLoading && user?.role === "CUSTOMER"
+    );
+
+  const dashboardCounts = {
+    ALL: statistics?.total,
+    PENDING: statistics?.pending,
+    ACCEPTED: statistics?.accepted,
+    IN_PROGRESS: statistics?.inProgress,
+    COMPLETED: statistics?.completed,
+    REJECTED: statistics?.rejected,
+    CANCELLED: statistics?.cancelled,
+  };
+
   const visibleRequests = useMemo(() => {
     if (activeFilter === "ALL") return requests;
     return requests.filter((request) => request.status === activeFilter);
   }, [requests, activeFilter]);
+
+  const reviewsByRequestId = useMemo(
+    () => new Map((myReviews || []).map((review) => [String(review.serviceRequestId), review])),
+    [myReviews]
+  );
+
+  const openReviewForm = (requestId) => {
+    setError("");
+    setSuccess("");
+    setReviewFormId(requestId);
+  };
+
+  const handleReviewSubmitted = (review) => {
+    setMyReviews((currentReviews) => [review, ...(currentReviews || [])]);
+    setReviewFormId("");
+    setSuccess("Thank you! Your review has been submitted.");
+  };
+
+  // The backend refused the review (e.g. already reviewed in another tab):
+  // reload so the page shows the saved review, then explain why.
+  const handleReviewConflict = async (message) => {
+    setReviewFormId("");
+    await loadRequests(true);
+    setError(message);
+  };
+
+  const openCancellationForm = (requestId) => {
+    setError("");
+    setSuccess("");
+    setCancellationReason("");
+    setCancelDialogId(requestId);
+  };
+
+  const handleCancelRequest = async (requestId) => {
+    if (cancellingId) return;
+
+    setCancellingId(requestId);
+    setError("");
+    setSuccess("");
+
+    try {
+      const response = await cancelServiceRequest(
+        requestId,
+        cancellationReason
+      );
+
+      setRequests((currentRequests) =>
+        currentRequests.map((request) =>
+          request._id === requestId ? response.request : request
+        )
+      );
+      setCancelDialogId("");
+      setCancellationReason("");
+      setSuccess("Your service request has been cancelled.");
+    } catch (requestError) {
+      setError(
+        requestError.response?.data?.message ||
+          "Could not cancel this request. Please try again."
+      );
+    } finally {
+      setCancellingId("");
+    }
+  };
 
   if (authLoading || loading) {
     return (
@@ -141,7 +240,7 @@ export default function MyRequestsPage() {
             My Requests
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-secondary">
-            Track each request from the technician&apos;s response through the completion of your service.
+            Track each request from the technician&apos;s response through the completion of your service. You can cancel before work begins and rate the technician once the service is completed.
           </p>
         </div>
 
@@ -160,15 +259,27 @@ export default function MyRequestsPage() {
           <div key={filter.value} className="card p-4">
             <p className="text-sm text-secondary">{filter.label}</p>
             <p className="mt-2 text-2xl font-bold tabular-nums text-heading">
-              {counts[filter.value]}
+              {statsLoading ? "..." : dashboardCounts[filter.value] ?? "—"}
             </p>
           </div>
         ))}
       </div>
 
+      {statsError && (
+        <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          {statsError}
+        </div>
+      )}
+
       {error && (
         <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {error}
+        </div>
+      )}
+
+      {success && (
+        <div role="status" className="mb-5 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700">
+          {success}
         </div>
       )}
 
@@ -215,6 +326,10 @@ export default function MyRequestsPage() {
           {visibleRequests.map((request) => {
             const technicianProfile = request.technicianId || {};
             const technician = technicianProfile.userId || {};
+            const canCancel = ["PENDING", "ACCEPTED"].includes(request.status);
+            const isCancellationOpen = cancelDialogId === request._id;
+            const isCancelling = cancellingId === request._id;
+            const review = reviewsByRequestId.get(String(request._id));
 
             return (
               <article key={request._id} className="card overflow-hidden">
@@ -230,7 +345,19 @@ export default function MyRequestsPage() {
                       Submitted {formatCreatedAt(request.createdAt) || "recently"}
                     </p>
                   </div>
-                  <RequestStatusBadge status={request.status} />
+                  <div className="flex flex-wrap items-center gap-3">
+                    <RequestStatusBadge status={request.status} />
+                    {canCancel && !isCancellationOpen && (
+                      <button
+                        type="button"
+                        onClick={() => openCancellationForm(request._id)}
+                        disabled={Boolean(cancellingId)}
+                        className="btn-secondary disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        Cancel request
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="grid gap-6 p-5 sm:grid-cols-2 sm:p-6">
@@ -293,9 +420,115 @@ export default function MyRequestsPage() {
                         Completed: {formatDateTime(request.completedAt)}
                       </p>
                     )}
+                    {request.cancelledAt && (
+                      <p className="text-xs text-secondary">
+                        Cancelled: {formatDateTime(request.cancelledAt)}
+                      </p>
+                    )}
+                    {request.cancellationReason && (
+                      <p className="text-sm leading-6 text-secondary">
+                        <span className="font-semibold text-heading">Cancellation reason: </span>
+                        {request.cancellationReason}
+                      </p>
+                    )}
+
+                    {canCancel && isCancellationOpen && (
+                      <div className="rounded-xl border border-line bg-page p-4">
+                        <label
+                          htmlFor={`cancellation-reason-${request._id}`}
+                          className="block text-sm font-semibold text-heading"
+                        >
+                          Cancellation reason <span className="font-normal text-secondary">(optional)</span>
+                        </label>
+                        <textarea
+                          id={`cancellation-reason-${request._id}`}
+                          value={cancellationReason}
+                          onChange={(event) => setCancellationReason(event.target.value)}
+                          maxLength={500}
+                          rows={3}
+                          placeholder="Tell the technician why you are cancelling..."
+                          className="mt-2 w-full resize-y rounded-xl border border-line bg-white p-3 text-sm text-heading outline-none transition focus:border-primary"
+                        />
+                        <p className="mt-1 text-right text-xs text-secondary">
+                          {cancellationReason.length}/500
+                        </p>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleCancelRequest(request._id)}
+                            disabled={Boolean(cancellingId)}
+                            className="btn-primary disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            {isCancelling ? "Cancelling..." : "Confirm cancellation"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCancelDialogId("");
+                              setCancellationReason("");
+                            }}
+                            disabled={Boolean(cancellingId)}
+                            className="btn-secondary disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            Keep request
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {request.status === "COMPLETED" && (
+                      <div className="rounded-xl border border-line bg-page p-4">
+                        {review ? (
+                          <>
+                            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                              Your review
+                            </p>
+                            <div className="mt-2 flex items-center gap-2">
+                              <StarRating value={review.rating} />
+                              <span className="text-sm font-semibold text-heading">{review.rating}/5</span>
+                            </div>
+                            {review.comment && (
+                              <p dir="auto" className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-heading">
+                                {review.comment}
+                              </p>
+                            )}
+                            <p className="mt-2 text-xs text-secondary">
+                              Reviewed {formatCreatedAt(review.createdAt)}
+                            </p>
+                          </>
+                        ) : myReviews === null ? (
+                          <p className="text-sm text-secondary">
+                            Your review for this request could not be loaded. Refresh to try again.
+                          </p>
+                        ) : reviewFormId === request._id ? (
+                          <ReviewForm
+                            serviceRequestId={request._id}
+                            technicianName={technician.name}
+                            onSubmitted={handleReviewSubmitted}
+                            onConflict={handleReviewConflict}
+                            onCancel={() => setReviewFormId("")}
+                          />
+                        ) : (
+                          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                              <p className="text-sm font-semibold text-heading">How was the service?</p>
+                              <p className="mt-0.5 text-sm text-secondary">
+                                Rate {technician.name || "your technician"} to help other customers.
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => openReviewForm(request._id)}
+                              className="btn-primary shrink-0"
+                            >
+                              Rate technician
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
-
               </article>
             );
           })}

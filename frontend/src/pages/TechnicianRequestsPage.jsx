@@ -2,8 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import RequestStatusBadge from "../components/RequestStatusBadge";
+import StarRating from "../components/StarRating";
 import { useAuth } from "../context/useAuth";
 import api from "../services/api";
+import useDashboardStatistics from "../hooks/useDashboardStatistics";
+import { getReceivedReviews } from "../services/reviewService";
 import { updateServiceRequestStatus } from "../services/serviceRequestService";
 import {
   formatCreatedAt,
@@ -47,6 +50,8 @@ export default function TechnicianRequestsPage() {
   const [updatingId, setUpdatingId] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  // Rating summary and reviews received; null if they could not be loaded.
+  const [received, setReceived] = useState(null);
 
   const loadRequests = useCallback(async (showRefresh = false) => {
     if (showRefresh) setRefreshing(true);
@@ -54,8 +59,12 @@ export default function TechnicianRequestsPage() {
     setError("");
 
     try {
-      const response = await api.get("/requests/technician");
+      const [response, receivedReviews] = await Promise.all([
+        api.get("/requests/technician"),
+        getReceivedReviews().catch(() => null),
+      ]);
       setRequests(response.data.requests || []);
+      setReceived(receivedReviews);
     } catch (requestError) {
       setError(
         requestError.response?.data?.message ||
@@ -82,11 +91,14 @@ export default function TechnicianRequestsPage() {
 
     let isActive = true;
 
-    api
-      .get("/requests/technician")
-      .then((response) => {
+    Promise.all([
+      api.get("/requests/technician"),
+      getReceivedReviews().catch(() => null),
+    ])
+      .then(([response, receivedReviews]) => {
         if (isActive) {
           setRequests(response.data.requests || []);
+          setReceived(receivedReviews);
         }
       })
       .catch((requestError) => {
@@ -129,10 +141,32 @@ export default function TechnicianRequestsPage() {
     );
   }, [requests]);
 
+  const { statistics, loading: statsLoading, error: statsError } =
+    useDashboardStatistics(
+      "TECHNICIAN",
+      requests,
+      !authLoading && user?.role === "TECHNICIAN"
+    );
+
+  const dashboardCounts = {
+    ALL: statistics?.total,
+    PENDING: statistics?.pending,
+    ACCEPTED: statistics?.accepted,
+    IN_PROGRESS: statistics?.inProgress,
+    COMPLETED: statistics?.completed,
+    REJECTED: statistics?.rejected,
+    CANCELLED: statistics?.cancelled,
+  };
+
   const visibleRequests = useMemo(() => {
     if (activeFilter === "ALL") return requests;
     return requests.filter((request) => request.status === activeFilter);
   }, [requests, activeFilter]);
+
+  const reviewsByRequestId = useMemo(
+    () => new Map((received?.reviews || []).map((review) => [String(review.serviceRequestId), review])),
+    [received]
+  );
 
   const handleStatusUpdate = async (requestId, status) => {
     if (updatingId) return;
@@ -190,8 +224,17 @@ export default function TechnicianRequestsPage() {
             Incoming Requests
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-secondary">
-            Review assigned requests, accept suitable jobs, and update their progress through completion.
+            Review assigned requests, accept suitable jobs, and update their progress through completion. Customer cancellations are shown here as well.
           </p>
+          {received?.reviewCount > 0 && (
+            <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-secondary">
+              <StarRating value={received.averageRating} size="sm" />
+              <span className="font-semibold text-heading">{Number(received.averageRating).toFixed(1)}</span>
+              <span>
+                average from {received.reviewCount} {received.reviewCount === 1 ? "review" : "reviews"}
+              </span>
+            </p>
+          )}
         </div>
 
         <button
@@ -209,11 +252,17 @@ export default function TechnicianRequestsPage() {
           <div key={filter.value} className="card p-4">
             <p className="text-sm text-secondary">{filter.label}</p>
             <p className="mt-2 text-2xl font-bold tabular-nums text-heading">
-              {counts[filter.value]}
+              {statsLoading ? "..." : dashboardCounts[filter.value] ?? "—"}
             </p>
           </div>
         ))}
       </div>
+
+      {statsError && (
+        <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          {statsError}
+        </div>
+      )}
 
       {error && (
         <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -273,6 +322,7 @@ export default function TechnicianRequestsPage() {
             const isAccepted = request.status === "ACCEPTED";
             const isInProgress = request.status === "IN_PROGRESS";
             const isUpdating = updatingId === request._id;
+            const review = reviewsByRequestId.get(String(request._id));
 
             return (
               <article key={request._id} className="card overflow-hidden">
@@ -352,6 +402,39 @@ export default function TechnicianRequestsPage() {
                   )}
                   {request.completedAt && (
                     <InfoItem label="Completed at" value={formatDateTime(request.completedAt)} />
+                  )}
+                  {request.cancelledAt && (
+                    <InfoItem label="Cancelled at" value={formatDateTime(request.cancelledAt)} />
+                  )}
+                  {request.cancellationReason && (
+                    <div className="sm:col-span-2 lg:col-span-3">
+                      <InfoItem label="Customer cancellation reason" value={request.cancellationReason} />
+                    </div>
+                  )}
+                  {request.status === "COMPLETED" && received && (
+                    <div className="sm:col-span-2 lg:col-span-3">
+                      <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                        Customer review
+                      </p>
+                      {review ? (
+                        <div className="mt-2 rounded-xl border border-line bg-page p-4">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <StarRating value={review.rating} />
+                            <span className="text-sm font-semibold text-heading">{review.rating}/5</span>
+                            <span className="text-xs text-secondary">· {formatCreatedAt(review.createdAt)}</span>
+                          </div>
+                          {review.comment && (
+                            <p dir="auto" className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-heading">
+                              {review.comment}
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <p className="mt-1 text-sm text-secondary">
+                          The customer has not reviewed this job yet.
+                        </p>
+                      )}
+                    </div>
                   )}
                 </div>
               </article>
