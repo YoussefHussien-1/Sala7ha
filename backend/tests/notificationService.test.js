@@ -30,7 +30,7 @@ test("creates a new unread notification", async () => {
 
   assert.equal(result.eventType, "ACCEPTED");
   assert.equal(result.isRead, false);
-  assert.equal(result.recipientId, data.recipientId);
+  assert.equal(String(result.recipientId), String(data.recipientId));
 });
 
 test("returns existing notification on duplicate event", async () => {
@@ -51,9 +51,9 @@ test("returns existing notification on duplicate event", async () => {
   };
 
   Notification.findOne = async (filter) => {
-    assert.equal(filter.recipientId, data.recipientId);
-    assert.equal(filter.requestId, data.requestId);
-    assert.equal(filter.eventType, data.eventType);
+    assert.equal(String(filter.recipientId.$eq), String(data.recipientId));
+    assert.equal(String(filter.requestId.$eq), String(data.requestId));
+    assert.equal(filter.eventType.$eq, data.eventType);
     return existing;
   };
 
@@ -102,4 +102,56 @@ test("allows different events for the same request", async () => {
 
   assert.equal(created.length, 2);
   assert.notEqual(created[0].eventType, created[1].eventType);
+});
+
+test("rejects injection operators in recipientId", async () => {
+  Notification.create = async () => {
+    assert.fail("Database must not be accessed");
+  };
+
+  await assert.rejects(
+    () => createNotification({
+      ...data,
+      recipientId: { $ne: null },
+    }),
+    /Invalid recipientId/
+  );
+});
+
+test("rejects injection operators in requestId", async () => {
+  Notification.create = async () => {
+    assert.fail("Database must not be accessed");
+  };
+
+  await assert.rejects(
+    () => createNotification({
+      ...data,
+      requestId: { $gt: "" },
+    }),
+    /Invalid requestId/
+  );
+});
+
+test("rejects injection operators in eventType", async () => {
+  Notification.create = async () => {
+    assert.fail("Database must not be accessed");
+  };
+
+  await assert.rejects(
+    () => createNotification({
+      ...data,
+      eventType: { $ne: null },
+    }),
+    /Invalid notification eventType/
+  );
+});
+
+test("rejects unsupported notification events", async () => {
+  await assert.rejects(
+    () => createNotification({
+      ...data,
+      eventType: "INVALID_EVENT",
+    }),
+    /Invalid notification eventType/
+  );
 });

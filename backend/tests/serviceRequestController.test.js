@@ -106,11 +106,11 @@ test("technician status update writes the next state and its timestamp atomicall
   assert.equal(response.statusCode, 200);
   assert.equal(createdNotifications.length, 2);
 
-  assert.equal(createdNotifications[0].recipientId, customerId);
+  assert.equal(String(createdNotifications[0].recipientId), String(customerId));
 
-  assert.equal(createdNotifications[1].recipientId, technicianUserId);
+  assert.equal(String(createdNotifications[1].recipientId), String(technicianUserId));
 
-  assert.equal(createdNotifications[0].requestId, requestId);
+  assert.equal(String(createdNotifications[0].requestId), String(requestId));
   assert.equal(response.body.request, updatedRequest);
   assert.equal(capturedFilter.status, "ACCEPTED");
   assert.equal(capturedFilter.technicianId, technicianProfileId);
@@ -277,14 +277,14 @@ for (const scenario of notificationCases) {
 
     assert.equal(response.statusCode, 200);
     assert.equal(notifications.length, scenario.count);
-    assert.equal(notifications[0].recipientId, customerId);
+    assert.equal(String(notifications[0].recipientId), String(customerId));
 
     if (scenario.count === 2) {
-      assert.equal(notifications[1].recipientId, technicianUserId);
+      assert.equal(String(notifications[1].recipientId), String(technicianUserId));
     }
 
     for (const notification of notifications) {
-      assert.equal(notification.requestId, requestId);
+      assert.equal(String(notification.requestId), String(requestId));
       assert.equal(notification.message, scenario.message);
       assert.equal(notification.eventType, scenario.status);
       assert.equal(notification.isRead, false);
@@ -352,8 +352,8 @@ test("notifies technician when a customer creates a request", async () => {
   );
   assert.equal(response.statusCode, 201);
   assert.equal(notifications.length, 1);
-  assert.equal(notifications[0].recipientId, technicianUserId);
-  assert.equal(notifications[0].requestId, requestId);
+  assert.equal(String(notifications[0].recipientId), String(technicianUserId));
+  assert.equal(String(notifications[0].requestId), String(requestId));
   assert.equal(notifications[0].title, "New Service Request");
   assert.equal(notifications[0].eventType, "NEW_REQUEST");
   assert.equal(notifications[0].isRead, false);
@@ -584,8 +584,8 @@ test("notifies technician when customer cancels a request", async () => {
 
     assert.equal(response.statusCode, 200);
     assert.equal(notifications.length, 1);
-    assert.equal(notifications[0].recipientId, technicianUserId);
-    assert.equal(notifications[0].requestId, requestId);
+    assert.equal(String(notifications[0].recipientId), String(technicianUserId));
+    assert.equal(String(notifications[0].requestId), String(requestId));
     assert.equal(notifications[0].title, "Service Request Cancelled");
     assert.equal(notifications[0].eventType, "CANCELLED");
     assert.equal(notifications[0].isRead, false);

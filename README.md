@@ -749,7 +749,7 @@ All notification endpoints require a valid JWT and are available to CUSTOMER and
 - Legacy notifications without eventType remain supported.
 - Failed request transitions do not generate notifications.
 - Notification delivery is best-effort: a notification failure does not roll back a successful service request operation.
-- Rate limiting allows 300 requests per authenticated user every 15 minutes.
+- Rate limiting allows 300 requests per client IP every 15 minutes and runs before authentication.
 - Rate limit counters are stored in server memory.
 - Real-time WebSockets are not required.
 

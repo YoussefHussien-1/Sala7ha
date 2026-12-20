@@ -57,8 +57,8 @@ test("creates an unread notification", async () => {
     message: "You received a new request.",
   });
 
-  assert.equal(notification.recipientId, recipientId);
-  assert.equal(notification.requestId, requestId);
+  assert.equal(String(notification.recipientId), String(recipientId));
+  assert.equal(String(notification.requestId), String(requestId));
   assert.equal(notification.title, "New Request");
   assert.equal(
     notification.message,

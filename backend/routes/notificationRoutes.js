@@ -17,16 +17,28 @@ const {
 
 const router = express.Router();
 
-router.use(
+router.get(
+  "/",
+  notificationRateLimiter,
   protect,
   authorizeRoles("CUSTOMER", "TECHNICIAN"),
-  notificationRateLimiter
+  getNotifications
 );
 
-router.get("/", getNotifications);
+router.get(
+  "/unread-count",
+  notificationRateLimiter,
+  protect,
+  authorizeRoles("CUSTOMER", "TECHNICIAN"),
+  getUnreadCount
+);
 
-router.get("/unread-count", getUnreadCount);
-
-router.patch("/:id/read", markAsRead);
+router.patch(
+  "/:id/read",
+  notificationRateLimiter,
+  protect,
+  authorizeRoles("CUSTOMER", "TECHNICIAN"),
+  markAsRead
+);
 
 module.exports = router;

@@ -38,12 +38,18 @@ test("notifications expose the expected routes", () => {
   ]);
 });
 
-test("notifications authenticate before applying rate limits", () => {
-  assert.equal(router.stack[0].handle, protect);
-  assert.equal(
-    router.stack[2].handle,
-    notificationRateLimiter
-  );
+test("notifications apply rate limits before authentication", () => {
+  const routes = router.stack.filter((layer) => layer.route);
+
+  assert.equal(routes.length, 3);
+
+  for (const layer of routes) {
+    assert.equal(
+      layer.route.stack[0].handle,
+      notificationRateLimiter
+    );
+    assert.equal(layer.route.stack[1].handle, protect);
+  }
 });
 
 test("notifications reject requests without a token", async () => {
@@ -61,7 +67,7 @@ test("notifications reject requests without a token", async () => {
 });
 
 test("notifications allow customers and technicians", async () => {
-  const roleCheck = router.stack[1].handle;
+  const roleCheck = router.stack.find(layer => layer.route).route.stack[2].handle;
 
   for (const role of ["CUSTOMER", "TECHNICIAN"]) {
     let passed = false;
@@ -77,7 +83,7 @@ test("notifications allow customers and technicians", async () => {
 });
 
 test("notifications reject unsupported roles", async () => {
-  const roleCheck = router.stack[1].handle;
+  const roleCheck = router.stack.find(layer => layer.route).route.stack[2].handle;
   const response = createResponse();
   let passed = false;
 
@@ -108,7 +114,7 @@ test("notification schema defines a unique event index", () => {
   );
 });
 
-test("rate limiter blocks excessive requests per user", async () => {
+test("rate limiter blocks excessive requests per IP", async () => {
   const express = require("express");
   const app = express();
 
@@ -152,7 +158,7 @@ test("rate limiter blocks excessive requests per user", async () => {
     await blocked.text();
 
     const otherUser = await request("test-user-2");
-    assert.equal(otherUser.status, 200);
+    assert.equal(otherUser.status, 429);
     await otherUser.text();
 
   } finally {

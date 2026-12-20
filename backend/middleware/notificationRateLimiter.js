@@ -6,7 +6,6 @@ const notificationRateLimiter = rateLimit({
   standardHeaders: "draft-8",
   legacyHeaders: false,
   statusCode: 429,
-  keyGenerator: (req) => String(req.user._id),
   message: {
     success: false,
     message: "Too many notification requests. Please try again later.",

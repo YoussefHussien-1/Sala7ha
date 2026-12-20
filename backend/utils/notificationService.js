@@ -1,4 +1,14 @@
+const mongoose = require("mongoose");
 const Notification = require("../models/Notification");
+
+const allowedEvents = [
+  "NEW_REQUEST",
+  "ACCEPTED",
+  "REJECTED",
+  "IN_PROGRESS",
+  "COMPLETED",
+  "CANCELLED",
+];
 
 const createNotification = async ({
   recipientId,
@@ -11,12 +21,35 @@ const createNotification = async ({
     throw new Error("Notification eventType is required");
   }
 
+  if (
+    typeof eventType !== "string" ||
+    !allowedEvents.includes(eventType)
+  ) {
+    throw new Error("Invalid notification eventType");
+  }
+
+  if (!mongoose.isObjectIdOrHexString(recipientId)) {
+    throw new Error("Invalid recipientId");
+  }
+
+  if (!mongoose.isObjectIdOrHexString(requestId)) {
+    throw new Error("Invalid requestId");
+  }
+
+  const safeRecipientId = new mongoose.Types.ObjectId(
+    recipientId
+  );
+
+  const safeRequestId = new mongoose.Types.ObjectId(
+    requestId
+  );
+
   try {
     return await Notification.create({
-      recipientId,
+      recipientId: safeRecipientId,
       title,
       message,
-      requestId,
+      requestId: safeRequestId,
       eventType,
       isRead: false,
     });
@@ -28,9 +61,9 @@ const createNotification = async ({
       error.keyPattern?.eventType
     ) {
       return await Notification.findOne({
-        recipientId,
-        requestId,
-        eventType,
+        recipientId: { $eq: safeRecipientId },
+        requestId: { $eq: safeRequestId },
+        eventType: { $eq: eventType },
       });
     }
 
