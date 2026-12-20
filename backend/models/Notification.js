@@ -25,6 +25,18 @@ const notificationSchema = new mongoose.Schema({
     required: true,
   },
 
+  eventType: {
+    type: String,
+    enum: [
+      "NEW_REQUEST",
+      "ACCEPTED",
+      "REJECTED",
+      "IN_PROGRESS",
+      "COMPLETED",
+      "CANCELLED",
+    ],
+  },
+
   isRead: {
     type: Boolean,
     default: false,
@@ -45,6 +57,20 @@ notificationSchema.index({
   recipientId: 1,
   isRead: 1,
 });
+
+notificationSchema.index(
+  {
+    recipientId: 1,
+    requestId: 1,
+    eventType: 1,
+  },
+  {
+    unique: true,
+    partialFilterExpression: {
+      eventType: { $exists: true },
+    },
+  }
+);
 
 module.exports = mongoose.model(
   "Notification",

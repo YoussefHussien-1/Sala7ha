@@ -11,11 +11,16 @@ const {
   authorizeRoles,
 } = require("../middleware/authMiddleware");
 
+const {
+  notificationRateLimiter,
+} = require("../middleware/notificationRateLimiter");
+
 const router = express.Router();
 
 router.use(
   protect,
-  authorizeRoles("CUSTOMER", "TECHNICIAN")
+  authorizeRoles("CUSTOMER", "TECHNICIAN"),
+  notificationRateLimiter
 );
 
 router.get("/", getNotifications);

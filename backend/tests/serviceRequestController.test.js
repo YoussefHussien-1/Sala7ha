@@ -221,6 +221,12 @@ const notificationCases = [
     message: "Your service request has been rejected.",
   },
   {
+    status: "IN_PROGRESS",
+    from: "ACCEPTED",
+    count: 2,
+    message: "Your service is now in progress.",
+  },
+  {
     status: "COMPLETED",
     from: "IN_PROGRESS",
     count: 2,
@@ -280,6 +286,7 @@ for (const scenario of notificationCases) {
     for (const notification of notifications) {
       assert.equal(notification.requestId, requestId);
       assert.equal(notification.message, scenario.message);
+      assert.equal(notification.eventType, scenario.status);
       assert.equal(notification.isRead, false);
     }
   });
@@ -348,6 +355,7 @@ test("notifies technician when a customer creates a request", async () => {
   assert.equal(notifications[0].recipientId, technicianUserId);
   assert.equal(notifications[0].requestId, requestId);
   assert.equal(notifications[0].title, "New Service Request");
+  assert.equal(notifications[0].eventType, "NEW_REQUEST");
   assert.equal(notifications[0].isRead, false);
 });
 
@@ -530,4 +538,99 @@ test("customer cancellation returns not found for a missing request", async () =
   );
 
   assert.equal(response.statusCode, 404);
+});
+
+test("notifies technician when customer cancels a request", async () => {
+  for (const status of ["PENDING", "ACCEPTED"]) {
+    const requestId = new mongoose.Types.ObjectId();
+    const customerId = new mongoose.Types.ObjectId();
+    const technicianUserId = new mongoose.Types.ObjectId();
+    const technicianProfileId = new mongoose.Types.ObjectId();
+
+    const notifications = [];
+
+    Notification.create = async (data) => {
+      notifications.push(data);
+      return data;
+    };
+
+    ServiceRequest.findOneAndUpdate = (filter) => {
+      assert.ok(filter.status.$in.includes(status));
+      assert.equal(filter.customerId, customerId);
+
+      return mockQuery({
+        _id: requestId,
+        status: "CANCELLED",
+        technicianId: {
+          _id: technicianProfileId,
+          userId: { _id: technicianUserId },
+        },
+      });
+    };
+
+    const response = createResponse();
+
+    await cancelServiceRequest(
+      {
+        params: { id: String(requestId) },
+        body: { reason: "Plans changed" },
+        user: {
+          _id: customerId,
+          role: "CUSTOMER",
+        },
+      },
+      response
+    );
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(notifications.length, 1);
+    assert.equal(notifications[0].recipientId, technicianUserId);
+    assert.equal(notifications[0].requestId, requestId);
+    assert.equal(notifications[0].title, "Service Request Cancelled");
+    assert.equal(notifications[0].eventType, "CANCELLED");
+    assert.equal(notifications[0].isRead, false);
+  }
+});
+
+test("does not notify when a status transition fails", async () => {
+  const requestId = new mongoose.Types.ObjectId();
+  const technicianUserId = new mongoose.Types.ObjectId();
+  const technicianProfileId = new mongoose.Types.ObjectId();
+
+  const notifications = [];
+
+  Notification.create = async (data) => {
+    notifications.push(data);
+    return data;
+  };
+
+  TechnicianProfile.findOne = () =>
+    mockQuery({ _id: technicianProfileId });
+
+  ServiceRequest.findOneAndUpdate = () =>
+    mockQuery(null);
+
+  ServiceRequest.findById = () =>
+    mockQuery({
+      _id: requestId,
+      technicianId: technicianProfileId,
+      status: "PENDING",
+    });
+
+  const response = createResponse();
+
+  await updateRequestStatus(
+    {
+      params: { id: String(requestId) },
+      body: { status: "COMPLETED" },
+      user: {
+        _id: technicianUserId,
+        role: "TECHNICIAN",
+      },
+    },
+    response
+  );
+
+  assert.equal(response.statusCode, 409);
+  assert.equal(notifications.length, 0);
 });

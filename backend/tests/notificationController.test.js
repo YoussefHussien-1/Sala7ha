@@ -53,6 +53,7 @@ test("creates an unread notification", async () => {
     recipientId,
     requestId,
     title: "New Request",
+    eventType: "NEW_REQUEST",
     message: "You received a new request.",
   });
 

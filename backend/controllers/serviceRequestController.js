@@ -163,6 +163,7 @@ const updateRequestStatus = async (req, res) => {
 try {
   await createNotification({
     recipientId: updatedRequest.customerId._id,
+    eventType: status,
     title: "Service Request Update",
     message: notificationMessages[status],
     requestId: updatedRequest._id,
@@ -171,6 +172,7 @@ try {
   if (["IN_PROGRESS", "COMPLETED"].includes(status)) {
     await createNotification({
       recipientId: req.user._id,
+      eventType: status,
       title: "Service Progress Update",
       message: notificationMessages[status],
       requestId: updatedRequest._id,
@@ -288,6 +290,23 @@ const cancelServiceRequest = async (req, res) => {
     });
 
     if (updatedRequest) {
+      try {
+        const technicianUser = updatedRequest.technicianId?.userId;
+        const recipientId = technicianUser?._id || technicianUser;
+
+        if (recipientId) {
+          await createNotification({
+            recipientId,
+            eventType: "CANCELLED",
+            title: "Service Request Cancelled",
+            message: "A customer has cancelled their service request.",
+            requestId: updatedRequest._id,
+          });
+        }
+      } catch (notificationError) {
+        console.error("[NOTIFICATION][CANCEL]", notificationError);
+      }
+
       return res.status(200).json({
         success: true,
         message: "Service request cancelled successfully.",
@@ -446,6 +465,7 @@ const createServiceRequest = async (req, res) => {
     try {
   await createNotification({
     recipientId: technician.userId,
+    eventType: "NEW_REQUEST",
     title: "New Service Request",
     message: "You have received a new service request.",
     requestId: request._id,
