@@ -1,0 +1,40 @@
+sequenceDiagram
+    autonumber
+    actor Customer
+    participant UI as React Review Form
+    participant API as Axios API Client
+    participant Router as /api/reviews
+    participant Limit as Review Submission Rate Limiter
+    participant Auth as protect + CUSTOMER authorization
+    participant Controller as reviewController
+    participant Requests as MongoDB ServiceRequest
+    participant Reviews as MongoDB Review
+
+    Customer->>UI: Enter rating (1–5) and optional comment
+    UI->>API: POST /api/reviews with serviceRequestId, rating, comment
+    API->>Router: Request + Bearer token
+    Router->>Limit: Check review submission limit
+    Limit-->>Router: Allow request
+    Router->>Auth: Verify JWT and CUSTOMER role
+    Auth-->>Controller: Authenticated customer
+    Controller->>Controller: Validate request ID, integer rating, and comment length
+    Controller->>Requests: Find request by serviceRequestId
+    Requests-->>Controller: Request with customerId, technicianId, status
+    Controller->>Controller: Verify request ownership and COMPLETED status
+    alt Request is owned by customer and completed
+        Controller->>Reviews: Create review using customer from JWT and technician from request
+        Note over Reviews: Unique serviceRequestId index permits one review per request
+        alt Review created
+            Reviews-->>Controller: Saved review
+            Controller-->>API: 201 review submitted
+            API-->>UI: Show success
+            UI-->>Customer: Review submitted
+        else Duplicate review
+            Reviews-->>Controller: Duplicate-key error
+            Controller-->>API: 409 already reviewed
+            API-->>UI: Display duplicate-review message
+        end
+    else Ownership or completion check fails
+        Controller-->>API: 403 or 409 response
+        API-->>UI: Display review error
+    end

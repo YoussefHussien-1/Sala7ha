@@ -1,0 +1,43 @@
+sequenceDiagram
+    autonumber
+    actor Technician
+    participant UI as React Technician Requests Page
+    participant API as Axios API Client
+    participant Router as /api/requests/:id/status
+    participant Limit as Service Request Rate Limiter
+    participant Auth as protect + TECHNICIAN authorization
+    participant Controller as serviceRequestController
+    participant Tech as MongoDB TechnicianProfile
+    participant Requests as MongoDB ServiceRequest
+    participant Notify as notificationService
+    participant Notifications as MongoDB Notification
+    participant Customer as Customer notification inbox
+
+    Technician->>UI: Select next request status
+    UI->>API: PATCH /api/requests/{id}/status
+    API->>Router: Status update + Bearer token
+    Router->>Limit: Check request rate limit
+    Limit-->>Router: Allow request
+    Router->>Auth: Verify JWT and TECHNICIAN role
+    Auth-->>Controller: Authenticated technician
+    Controller->>Controller: Validate status and allowed transition
+    Controller->>Tech: Find technician profile for current user
+    Tech-->>Controller: Technician profile ID
+    Controller->>Requests: Atomic update matching request ID, technician ID, and expected current status
+    alt Transition is valid and request is owned by technician
+        Requests-->>Controller: Updated request and timestamp
+        Controller->>Notify: Create notification for customer
+        Notify->>Notifications: Insert event notification
+        opt New status is IN_PROGRESS or COMPLETED
+            Controller->>Notify: Create notification for technician
+            Notify->>Notifications: Insert event notification
+        end
+        Controller-->>API: 200 updated request
+        API-->>UI: Refresh request status
+        UI-->>Technician: Show new status
+        Notifications-->>Customer: Notification appears in customer's inbox
+    else Invalid transition or request not owned by technician
+        Requests-->>Controller: No matching update
+        Controller-->>API: 403, 404, or 409 response
+        API-->>UI: Display update error
+    end

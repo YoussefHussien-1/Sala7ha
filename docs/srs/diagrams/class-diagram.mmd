@@ -1,0 +1,101 @@
+classDiagram
+    class User {
+      +ObjectId id
+      +String name
+      +String email
+      +String password (bcrypt hash)
+      +String phone
+      +String role
+      +String area
+      +SavedAddress[] savedAddresses
+      +Date createdAt
+    }
+
+    class SavedAddress {
+      +ObjectId id
+      +String label
+      +String addressLine
+      +String governorate
+      +String landmark
+      +Boolean isDefault
+    }
+
+    class TechnicianProfile {
+      +ObjectId id
+      +ObjectId userId
+      +String specialty
+      +Number experienceYears
+      +String bio
+      +OfferedService[] services
+      +Boolean isAvailable
+    }
+
+    class OfferedService {
+      +ObjectId id
+      +String name
+      +String description
+      +String category
+      +Number price
+      +Date createdAt
+      +Date updatedAt
+    }
+
+    class ServiceRequest {
+      +ObjectId id
+      +ObjectId customerId
+      +ObjectId technicianId
+      +String description
+      +String address
+      +String scheduledAt
+      +String status
+      +Date acceptedAt
+      +Date rejectedAt
+      +Date startedAt
+      +Date completedAt
+      +Date cancelledAt
+      +String cancellationReason
+      +Date createdAt
+    }
+
+    class Favorite {
+      +ObjectId id
+      +ObjectId customerId
+      +ObjectId technicianId
+      +Date createdAt
+      +Date updatedAt
+    }
+
+    class Review {
+      +ObjectId id
+      +ObjectId customerId
+      +ObjectId technicianId
+      +ObjectId serviceRequestId
+      +Number rating
+      +String comment
+      +Date createdAt
+      +Date updatedAt
+    }
+
+    class Notification {
+      +ObjectId id
+      +ObjectId recipientId
+      +String title
+      +String message
+      +ObjectId requestId
+      +String eventType
+      +Boolean isRead
+      +Date createdAt
+    }
+
+    User "1" --> "0..1" TechnicianProfile : userId
+    User "1" *-- "0..*" SavedAddress : savedAddresses
+    TechnicianProfile "1" *-- "0..*" OfferedService : services
+    User "1" --> "0..*" ServiceRequest : customerId
+    TechnicianProfile "1" --> "0..*" ServiceRequest : technicianId
+    User "1" --> "0..*" Favorite : customerId
+    TechnicianProfile "1" --> "0..*" Favorite : technicianId
+    User "1" --> "0..*" Review : customerId
+    TechnicianProfile "1" --> "0..*" Review : technicianId
+    ServiceRequest "1" --> "0..1" Review : serviceRequestId
+    User "1" --> "0..*" Notification : recipientId
+    ServiceRequest "1" --> "0..*" Notification : requestId
