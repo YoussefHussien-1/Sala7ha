@@ -47,7 +47,6 @@ jobs:
           node-version: 22
 
       - name: Deploy backend to Vercel
-        working-directory: backend
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
@@ -105,7 +104,6 @@ jobs:
           node-version: 22
 
       - name: Deploy frontend to Vercel
-        working-directory: frontend
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
