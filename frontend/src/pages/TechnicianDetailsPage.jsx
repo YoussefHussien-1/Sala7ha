@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { Link, useParams, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import FavoriteButton from "../components/FavoriteButton";
+
+import { getSavedAddresses } from "../services/savedAddressService";
 
 import {
   getTechnicianDetails,
@@ -21,6 +23,17 @@ const initialForm = {
   scheduledAt: "",
 };
 
+// Convert a saved address into the text stored with a service request.
+const formatSavedAddress = (address) => {
+  return [
+    address.addressLine,
+    address.governorate,
+    address.landmark ? `Landmark: ${address.landmark}` : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+};
+
 export default function TechnicianDetailsPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -29,6 +42,11 @@ export default function TechnicianDetailsPage() {
   const [technician, setTechnician] = useState(null);
   const [formData, setFormData] = useState(initialForm);
   const [selectedServiceId, setSelectedServiceId] = useState("");
+
+  const [savedAddresses, setSavedAddresses] = useState([]);
+  const [savedAddressesLoaded, setSavedAddressesLoaded] = useState(false);
+  const [selectedSavedAddressId, setSelectedSavedAddressId] = useState("");
+  const [savedAddressError, setSavedAddressError] = useState("");
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -58,6 +76,7 @@ export default function TechnicianDetailsPage() {
       setTechnician(null);
       setFormData(initialForm);
       setSelectedServiceId("");
+      setSelectedSavedAddressId("");
 
       try {
         const data = await getTechnicianDetails(id);
@@ -86,13 +105,69 @@ export default function TechnicianDetailsPage() {
     };
   }, [id, user, authLoading, navigate]);
 
-  // Handle form changes
+  // Fetch saved addresses for the signed-in customer.
+  useEffect(() => {
+    if (authLoading || !isCustomer) return undefined;
+
+    let active = true;
+
+    const fetchSavedAddresses = async () => {
+      try {
+        const response = await getSavedAddresses();
+
+        if (active) {
+          setSavedAddresses(response.addresses || []);
+          setSavedAddressError("");
+        }
+      } catch (err) {
+        if (active) {
+          setSavedAddresses([]);
+          setSavedAddressError(
+            err.response?.data?.message ||
+              "Failed to load saved addresses. You can enter your address manually."
+          );
+        }
+      } finally {
+        if (active) {
+          setSavedAddressesLoaded(true);
+        }
+      }
+    };
+
+    fetchSavedAddresses();
+
+    return () => {
+      active = false;
+    };
+  }, [authLoading, isCustomer]);
+
+  // Handle form changes.
   const handleChange = (e) => {
     const { name, value } = e.target;
 
     setFormData((previous) => ({
       ...previous,
       [name]: value,
+    }));
+
+    // Manual address edits should clear the saved-address selection.
+    if (name === "address") {
+      setSelectedSavedAddressId("");
+    }
+  };
+
+  // Fill the booking address from a selected saved address.
+  const handleSavedAddressChange = (e) => {
+    const addressId = e.target.value;
+    setSelectedSavedAddressId(addressId);
+
+    const selectedAddress = savedAddresses.find(
+      (address) => address._id === addressId
+    );
+
+    setFormData((previous) => ({
+      ...previous,
+      address: selectedAddress ? formatSavedAddress(selectedAddress) : "",
     }));
   };
 
@@ -146,6 +221,7 @@ export default function TechnicianDetailsPage() {
       );
 
       setFormData(initialForm);
+      setSelectedSavedAddressId("");
     } catch (err) {
       if (err.response?.status === 409) {
         setTechnician((previous) =>
@@ -340,29 +416,74 @@ export default function TechnicianDetailsPage() {
             <div className="mt-7 border-t border-line pt-6">
               <div className="flex flex-wrap items-end justify-between gap-2">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-primary">Service menu</p>
-                  <h2 className="mt-1 text-xl font-bold text-heading">Offers from this technician</h2>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+                    Service menu
+                  </p>
+                  <h2 className="mt-1 text-xl font-bold text-heading">
+                    Offers from this technician
+                  </h2>
                 </div>
-                <span className="text-xs text-secondary">Starting prices · EGP</span>
+                <span className="text-xs text-secondary">
+                  Starting prices · EGP
+                </span>
               </div>
+
               {technician.services?.length ? (
                 <ul className="mt-4 divide-y divide-line rounded-xl border border-line">
                   {technician.services.map((service) => (
-                    <li key={service._id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
+                    <li
+                      key={service._id}
+                      className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between"
+                    >
                       <div className="min-w-0">
-                        <span className="rounded-full bg-primary-soft px-2.5 py-1 text-xs font-semibold text-primary">{service.category}</span>
-                        <h3 className="mt-2 font-bold text-heading">{service.name}</h3>
-                        <p className="mt-1 text-sm leading-6 text-secondary">{service.description}</p>
+                        <span className="rounded-full bg-primary-soft px-2.5 py-1 text-xs font-semibold text-primary">
+                          {service.category}
+                        </span>
+
+                        <h3 className="mt-2 font-bold text-heading">
+                          {service.name}
+                        </h3>
+
+                        <p className="mt-1 text-sm leading-6 text-secondary">
+                          {service.description}
+                        </p>
                       </div>
+
                       <div className="flex shrink-0 items-center justify-between gap-3 sm:flex-col sm:items-end">
-                        <span className="font-bold text-heading">From EGP {Number(service.price).toLocaleString("en-EG")}</span>
-                        {isCustomer && <button type="button" onClick={() => setSelectedServiceId(selectedServiceId === service._id ? "" : service._id)} className={`text-sm font-semibold ${selectedServiceId === service._id ? "text-green-700" : "text-primary hover:underline"}`}>{selectedServiceId === service._id ? "Selected ✓" : "Choose service"}</button>}
+                        <span className="font-bold text-heading">
+                          From EGP {Number(service.price).toLocaleString("en-EG")}
+                        </span>
+
+                        {isCustomer && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedServiceId(
+                                selectedServiceId === service._id
+                                  ? ""
+                                  : service._id
+                              )
+                            }
+                            className={`text-sm font-semibold ${
+                              selectedServiceId === service._id
+                                ? "text-green-700"
+                                : "text-primary hover:underline"
+                            }`}
+                          >
+                            {selectedServiceId === service._id
+                              ? "Selected ✓"
+                              : "Choose service"}
+                          </button>
+                        )}
                       </div>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="mt-4 rounded-xl bg-page p-4 text-sm leading-6 text-secondary">No individual services have been listed. You can still describe the work you need in your request.</p>
+                <p className="mt-4 rounded-xl bg-page p-4 text-sm leading-6 text-secondary">
+                  No individual services have been listed. You can still
+                  describe the work you need in your request.
+                </p>
               )}
             </div>
 
@@ -393,14 +514,20 @@ export default function TechnicianDetailsPage() {
 
               {/* Error Message */}
               {error && (
-                <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                <div
+                  role="alert"
+                  className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+                >
                   {error}
                 </div>
               )}
 
               {/* Success Message */}
               {success && (
-                <div role="status" className="mb-5 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700">
+                <div
+                  role="status"
+                  className="mb-5 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700"
+                >
                   {success}
                 </div>
               )}
@@ -433,12 +560,61 @@ export default function TechnicianDetailsPage() {
                   />
                 </div>
 
-                {/* Address */}
+                {/* Saved Address Selection */}
                 <div>
-                  <label
-                    className="label"
-                    htmlFor="address"
-                  >
+                  <label className="label" htmlFor="savedAddress">
+                    Choose a Saved Address (Optional)
+                  </label>
+
+                  {savedAddressesLoaded ? (
+                    savedAddresses.length > 0 ? (
+                      <select
+                        id="savedAddress"
+                        value={selectedSavedAddressId}
+                        onChange={handleSavedAddressChange}
+                        disabled={submitting || !technician.isAvailable}
+                        className="input"
+                      >
+                        <option value="">
+                          Enter address manually
+                        </option>
+
+                        {savedAddresses.map((address) => (
+                          <option key={address._id} value={address._id}>
+                            {address.label}
+                            {address.isDefault ? " (Default)" : ""}
+                            {` - ${address.governorate}`}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <p className="text-sm text-secondary">
+                        No saved addresses yet. You can enter an address below or{" "}
+                        <Link
+                          to="/account/addresses"
+                          className="font-semibold text-primary hover:underline"
+                        >
+                          add a saved address
+                        </Link>
+                        .
+                      </p>
+                    )
+                  ) : (
+                    <p className="text-sm text-secondary">
+                      Loading saved addresses...
+                    </p>
+                  )}
+
+                  {savedAddressError && (
+                    <p className="mt-2 text-sm text-amber-700">
+                      {savedAddressError}
+                    </p>
+                  )}
+                </div>
+
+                {/* Service Address */}
+                <div>
+                  <label className="label" htmlFor="address">
                     Service Address
                   </label>
 

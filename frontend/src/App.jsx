@@ -1,7 +1,7 @@
 import { Routes, Route } from "react-router-dom";
-
+import CustomerAccountSettingsPage from "./pages/CustomerAccountSettingsPage";
 import Navbar from "./components/Navbar";
-
+import SavedAddressesPage from "./pages/SavedAddressesPage";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
@@ -71,6 +71,15 @@ export default function App() {
             element={<RegisterPage />}
           />
 
+          <Route
+            path="/account/settings"
+            element={<CustomerAccountSettingsPage />}
+          />
+          {/* Saved Service Addresses */}
+<Route
+  path="/account/addresses"
+  element={<SavedAddressesPage />}
+/>
           {/* 404 */}
           <Route
             path="*"
