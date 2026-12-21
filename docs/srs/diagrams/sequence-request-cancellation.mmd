@@ -1,0 +1,38 @@
+sequenceDiagram
+    autonumber
+    actor Customer
+    participant UI as React Customer Requests Page
+    participant API as Axios API Client
+    participant Router as /api/requests/:id/cancel
+    participant Limit as Service Request Rate Limiter
+    participant Auth as protect + CUSTOMER authorization
+    participant Controller as serviceRequestController
+    participant Requests as MongoDB ServiceRequest
+    participant Tech as MongoDB TechnicianProfile / User
+    participant Notify as notificationService
+    participant Notifications as MongoDB Notification
+
+    Customer->>UI: Choose cancel and optionally enter reason
+    UI->>API: PATCH /api/requests/{id}/cancel with reason
+    API->>Router: Request + Bearer token
+    Router->>Limit: Check request rate limit
+    Limit-->>Router: Allow request
+    Router->>Auth: Verify JWT and CUSTOMER role
+    Auth-->>Controller: Authenticated customer
+    Controller->>Controller: Validate request ID and reason (maximum 500 characters)
+    Controller->>Requests: Atomic update matching request ID, customer ID, and status PENDING or ACCEPTED
+    alt Request belongs to customer and is cancellable
+        Requests-->>Controller: Updated request (CANCELLED, cancelledAt, reason)
+        Controller->>Tech: Resolve assigned technician's User account
+        Tech-->>Controller: Technician user ID
+        Controller->>Notify: Create CANCELLED notification for technician
+        Notify->>Notifications: Insert notification (unread)
+        Notifications-->>Notify: Saved notification
+        Controller-->>API: 200 cancellation confirmed
+        API-->>UI: Refresh request status
+        UI-->>Customer: Show CANCELLED status
+    else Request not found, not owned, or status is not cancellable
+        Requests-->>Controller: No matching update
+        Controller-->>API: 403, 404, or 409 response
+        API-->>UI: Display cancellation error
+    end

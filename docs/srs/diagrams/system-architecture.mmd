@@ -1,0 +1,33 @@
+flowchart TB
+    subgraph Client["Client tier — Browser"]
+      UserActor["Visitor / Customer / Technician"]
+      SPA["React 19 SPA<br/>Vite + React Router"]
+      State["Auth Context<br/>Favorites Context"]
+      Http["Axios API client<br/>Bearer JWT from localStorage"]
+      UserActor --> SPA
+      SPA <--> State
+      SPA --> Http
+    end
+
+    subgraph Server["Application tier — Node.js / Express"]
+      Entry["Express application<br/>CORS + JSON parser"]
+      Routes["REST route modules"]
+      Limit["Route-specific rate limiters"]
+      Auth["JWT authentication<br/>Role authorization"]
+      Controllers["Controllers<br/>Validation + ownership rules"]
+      Utils["Domain utilities<br/>Lifecycle + notification service"]
+      Entry --> Routes
+      Routes --> Limit
+      Limit --> Auth
+      Auth --> Controllers
+      Controllers --> Utils
+    end
+
+    subgraph Data["Persistence tier"]
+      ODM["Mongoose models"]
+      DB[("MongoDB")]
+      ODM <--> DB
+    end
+
+    Http -->|"HTTPS / JSON REST<br/>/api/*"| Entry
+    Controllers <--> ODM

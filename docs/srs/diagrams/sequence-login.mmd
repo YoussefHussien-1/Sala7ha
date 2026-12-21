@@ -1,0 +1,42 @@
+sequenceDiagram
+    autonumber
+    actor Customer
+    participant Page as React Login Page
+    participant Auth as AuthProvider
+    participant API as Axios API Client
+    participant Router as Express Auth Router
+    participant Limit as Login Rate Limiter
+    participant Controller as authController
+    participant Users as MongoDB User Collection
+    participant Bcrypt as bcryptjs
+    participant JWT as JWT
+    participant Storage as Browser localStorage
+
+    Customer->>Page: Enter email and password
+    Page->>Auth: login(credentials)
+    Auth->>API: POST /api/auth/login
+    API->>Router: JSON request
+    Router->>Limit: Check per-IP login limit
+    alt Rate limit exceeded
+        Limit-->>API: 429 Too Many Requests
+        API-->>Page: Login error
+    else Request allowed
+        Limit-->>Router: Continue
+        Router->>Controller: loginUser(req, res)
+        Controller->>Users: Find user by normalized email
+        Users-->>Controller: User document or no match
+        alt User not found or password invalid
+            Controller-->>API: 401 Invalid credentials
+            API-->>Page: Display error
+        else Credentials valid
+            Controller->>Bcrypt: compare(password, storedHash)
+            Bcrypt-->>Controller: Password matches
+            Controller->>JWT: Sign token with userId and expiry
+            JWT-->>Controller: Signed JWT
+            Controller-->>API: 200 token + user (without password)
+            API-->>Auth: Authentication response
+            Auth->>Storage: Save token
+            Auth-->>Page: Set authenticated user
+            Page-->>Customer: Navigate to application
+        end
+    end

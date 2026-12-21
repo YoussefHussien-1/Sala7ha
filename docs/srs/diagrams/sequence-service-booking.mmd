@@ -1,0 +1,42 @@
+sequenceDiagram
+    autonumber
+    actor Customer
+    participant UI as React Technician Details / Booking
+    participant API as Axios API Client
+    participant Router as /api/requests Router
+    participant Limit as Service Request Rate Limiter
+    participant JWT as protect + CUSTOMER authorization
+    participant Controller as serviceRequestController
+    participant Tech as MongoDB TechnicianProfile
+    participant Requests as MongoDB ServiceRequest
+    participant Notify as notificationService
+    participant Notifications as MongoDB Notification
+
+    Customer->>UI: Choose technician and enter description, address, date/time
+    opt Use a saved address
+        UI->>UI: Copy selected saved address into booking address
+    end
+    Customer->>UI: Submit booking
+    UI->>API: POST /api/requests
+    API->>Router: JSON request with Bearer token
+    Router->>Limit: Check request rate limit
+    Limit-->>Router: Allow request
+    Router->>JWT: Verify JWT and CUSTOMER role
+    JWT-->>Controller: Authenticated customer
+    Controller->>Controller: Validate required fields, date format, future date
+    Controller->>Tech: Find selected technician profile
+    Tech-->>Controller: Technician profile
+    alt Technician does not exist or is unavailable
+        Controller-->>API: 404 or 409 error
+        API-->>UI: Display booking error
+    else Technician is available
+        Controller->>Requests: Create request with status PENDING
+        Requests-->>Controller: Created request
+        Controller->>Notify: Create NEW_REQUEST notification for technician user
+        Notify->>Notifications: Insert notification (unread)
+        Notifications-->>Notify: Saved notification
+        Notify-->>Controller: Notification created / already exists
+        Controller-->>API: 201 request created
+        API-->>UI: Show PENDING confirmation
+        UI-->>Customer: Booking submitted
+    end

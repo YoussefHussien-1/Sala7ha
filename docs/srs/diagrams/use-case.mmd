@@ -1,0 +1,45 @@
+flowchart LR
+    Visitor([Visitor])
+    Customer([Customer])
+    Technician([Technician])
+
+    subgraph Sala7ha["Sala7ha Home Services Marketplace"]
+        UC1([Register / Log in])
+        UC2([Browse and search technicians])
+        UC3([View technician details])
+        UC4([Create service booking])
+        UC5([View own service requests])
+        UC6([Cancel eligible request])
+        UC7([Submit review for completed request])
+        UC8([Manage favorite technicians])
+        UC9([Manage account and saved addresses])
+        UC10([View notifications])
+        UC11([View dashboard statistics])
+        UC12([Manage technician profile and services])
+        UC13([Manage availability])
+        UC14([Review and update assigned requests])
+        UC15([View received reviews])
+    end
+
+    Visitor --> UC1
+    Visitor --> UC2
+    Customer --> UC1
+    Customer --> UC2
+    Customer --> UC3
+    Customer --> UC4
+    Customer --> UC5
+    Customer --> UC6
+    Customer --> UC7
+    Customer --> UC8
+    Customer --> UC9
+    Customer --> UC10
+    Customer --> UC11
+    Technician --> UC1
+    Technician --> UC2
+    Technician --> UC3
+    Technician --> UC10
+    Technician --> UC11
+    Technician --> UC12
+    Technician --> UC13
+    Technician --> UC14
+    Technician --> UC15

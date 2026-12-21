@@ -1,0 +1,38 @@
+sequenceDiagram
+    autonumber
+    participant Event as Booking / Lifecycle / Cancellation Controller
+    participant Service as notificationService
+    participant Model as Mongoose Notification Model
+    participant DB as MongoDB Notification Collection
+    participant API as Notification REST API
+    actor Recipient as Customer or Technician
+    participant UI as React Notification Bell / Inbox
+
+    Event->>Service: createNotification(recipientId, requestId, eventType, title, message)
+    Service->>Service: Validate event type and ObjectId values
+    alt Invalid event or identifier
+        Service-->>Event: Throw validation error
+    else Valid notification data
+        Service->>Model: Create unread notification
+        Model->>DB: Insert recipient, request, event, text, isRead=false, createdAt
+        alt New event record
+            DB-->>Model: Saved notification
+            Model-->>Service: Notification document
+            Service-->>Event: Created notification
+        else Unique event already exists
+            DB-->>Model: Duplicate-key error
+            Model->>DB: Find existing recipient/request/event notification
+            DB-->>Model: Existing notification
+            Model-->>Service: Existing notification
+            Service-->>Event: Existing notification (idempotent result)
+        end
+    end
+    Recipient->>API: GET /api/notifications or /unread-count
+    API->>DB: Query only recipient's notifications
+    DB-->>API: Notifications / unread count
+    API-->>UI: JSON response
+    UI-->>Recipient: Display notifications and unread count
+    Recipient->>API: PATCH /api/notifications/{id}/read
+    API->>DB: Update notification where id and recipientId match
+    DB-->>API: Updated notification
+    API-->>UI: Read status updated
