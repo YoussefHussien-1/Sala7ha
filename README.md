@@ -3,10 +3,10 @@
 Sala7ha is a web application that connects customers with home-service technicians for plumbing, electrical work, air conditioning, carpentry, and general maintenance.
 
 - **Live frontend:** [Open Sala7ha](https://sala7ha-seyk-ijem7y72v-sala7ha.vercel.app)
-- **Backend health:** [API health check](https://sala7ha.vercel.app/api/health)
+- **Backend health:** Verified successfully by the [latest deployment workflow](https://github.com/YoussefHussien-1/Sala7ha/actions/runs/50705666622).
 - **Repository:** [YoussefHussien-1/Sala7ha](https://github.com/YoussefHussien-1/Sala7ha)
 
-The links above are from the latest successful production deployment recorded by GitHub Actions.
+The frontend URL is the production deployment URL reported by Vercel. The deployment workflow also confirmed that the backend health endpoint returned HTTP 200.
 
 ## Features
 
