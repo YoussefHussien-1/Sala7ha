@@ -4,7 +4,10 @@ const assert = require("node:assert/strict");
 const {
   registerRateLimiter,
   loginRateLimiter,
+  accountUpdateRateLimiter,
 } = require("../middleware/authRateLimiter");
+
+const { protect } = require("../middleware/authMiddleware");
 
 const controllerPath = require.resolve("../controllers/authController");
 const routePath = require.resolve("../routes/authRoutes");
@@ -164,7 +167,7 @@ test("authentication routes apply dedicated rate limiters before controllers", a
       limitedRegister.body.message,
       "Too many registration attempts. Please try again later."
     );
-    assert.equal(registerCalls, 10, "the controller must not run after the limit");
+    assert.equal(registerCalls, 10);
 
     for (let index = 0; index < 5; index += 1) {
       const response = await runRoute("POST", "/login", loginIp);
@@ -180,15 +183,50 @@ test("authentication routes apply dedicated rate limiters before controllers", a
       limitedLogin.body.message,
       "Too many login attempts. Please try again later."
     );
-    assert.equal(loginCalls, 5, "the controller must not run after the limit");
+    assert.equal(loginCalls, 5);
   } finally {
     registerRateLimiter.resetKey(registerIp);
     loginRateLimiter.resetKey(loginIp);
-
-    delete require.cache[routePath];
-    delete require.cache[controllerPath];
-
-    if (previousRouteModule) require.cache[routePath] = previousRouteModule;
-    if (previousControllerModule) require.cache[controllerPath] = previousControllerModule;
   }
+});
+
+test("customer account update route rate limits before authentication", async () => {
+  const updateRoute = routeFor("put", "/me");
+  assert.ok(updateRoute);
+
+  const handlers = updateRoute.route.stack.map((layer) => layer.handle);
+
+  assert.equal(handlers.length, 4);
+  assert.equal(handlers[0], accountUpdateRateLimiter);
+  assert.equal(handlers[1], protect);
+  assert.equal(typeof handlers[2], "function");
+  assert.equal(typeof handlers[3], "function");
+
+  const ip = "192.0.2.22";
+  accountUpdateRateLimiter.resetKey(ip);
+
+  try {
+    for (let index = 0; index < 20; index += 1) {
+      const response = await runRoute("PUT", "/me", ip);
+      assert.equal(response.statusCode, 401);
+    }
+
+    const limitedResponse = await runRoute("PUT", "/me", ip);
+
+    assert.equal(limitedResponse.statusCode, 429);
+    assert.equal(
+      limitedResponse.body.message,
+      "Too many account update requests. Please try again later."
+    );
+  } finally {
+    accountUpdateRateLimiter.resetKey(ip);
+  }
+});
+
+test.after(() => {
+  delete require.cache[routePath];
+  delete require.cache[controllerPath];
+
+  if (previousRouteModule) require.cache[routePath] = previousRouteModule;
+  if (previousControllerModule) require.cache[controllerPath] = previousControllerModule;
 });

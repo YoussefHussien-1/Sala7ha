@@ -18,6 +18,7 @@ const {
 const {
   registerRateLimiter,
   loginRateLimiter,
+  accountUpdateRateLimiter,
 } = require("../middleware/authRateLimiter");
 
 // Register
@@ -36,6 +37,7 @@ router.get("/me", protect, (req, res) => {
 // Update Current Customer Account
 router.put(
   "/me",
+  accountUpdateRateLimiter,
   protect,
   authorizeRoles("CUSTOMER"),
   updateCustomerAccount

@@ -20,7 +20,13 @@ const loginRateLimiter = createAuthRateLimiter(
   "Too many login attempts. Please try again later."
 );
 
+const accountUpdateRateLimiter = createAuthRateLimiter(
+  20,
+  "Too many account update requests. Please try again later."
+);
+
 module.exports = {
   registerRateLimiter,
   loginRateLimiter,
+  accountUpdateRateLimiter,
 };
